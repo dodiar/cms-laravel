@@ -21,6 +21,17 @@ class StoreMediaRequest extends FormRequest
     ];
 
     /**
+     * Deterministic storage extension map keyed by server-detected MIME type.
+     *
+     * @var array<string, string>
+     */
+    public const MIME_TO_EXTENSION = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool

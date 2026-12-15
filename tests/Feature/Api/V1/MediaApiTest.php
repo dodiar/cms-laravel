@@ -64,6 +64,27 @@ class MediaApiTest extends TestCase
         $this->assertDatabaseCount('media', 3);
     }
 
+    public function test_long_and_unsanitized_original_filename_is_clamped_safely(): void
+    {
+        Storage::fake('public');
+
+        $author = User::factory()->author()->create();
+        Sanctum::actingAs($author);
+
+        $longName = 'C:\\fakepath\\'.str_repeat('gambar-panjang-', 20)."akhir\n.png";
+        $file = UploadedFile::fake()->createWithContent($longName, $this->minimalPngBinary());
+
+        $response = $this->post('/api/v1/admin/media', [
+            'file' => $file,
+        ])->assertCreated();
+
+        $savedOriginalName = $response->json('data.original_name');
+        $this->assertLessThanOrEqual(255, mb_strlen($savedOriginalName, 'UTF-8'));
+        $this->assertStringEndsWith('.png', $savedOriginalName);
+        $this->assertStringNotContainsString('\\', $savedOriginalName);
+        $this->assertStringNotContainsString("\n", $savedOriginalName);
+    }
+
     public function test_invalid_dangerous_corrupted_or_oversized_uploads_are_rejected_with_422(): void
     {
         Storage::fake('public');
@@ -90,10 +111,15 @@ class MediaApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['file']);
 
-        $oversized = UploadedFile::fake()->create('too-big.jpg', 5121, 'image/jpeg');
-        $this->post('/api/v1/admin/media', ['file' => $oversized])
+        $jpegBinary = $this->minimalJpegBinary();
+        $oversizedValidJpeg = UploadedFile::fake()->createWithContent(
+            'too-big.jpg',
+            $jpegBinary.str_repeat("\0", (5121 * 1024) - strlen($jpegBinary))
+        );
+        $oversizedResponse = $this->post('/api/v1/admin/media', ['file' => $oversizedValidJpeg])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['file']);
+        $this->assertStringContainsString('5120', $oversizedResponse->json('errors.file.0'));
 
         $this->assertDatabaseCount('media', 0);
         $this->assertCount(0, Storage::disk('public')->allFiles());
