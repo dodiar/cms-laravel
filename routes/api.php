@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
+use App\Http\Controllers\Api\V1\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Api\V1\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Api\V1\Admin\TagController as AdminTagController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -91,4 +92,21 @@ Route::prefix('admin')
         Route::post('/posts/{id}/restore', [AdminPostController::class, 'restore'])
             ->whereNumber('id')
             ->name('api.v1.admin.posts.restore');
+
+        Route::get('/pages', [AdminPageController::class, 'index'])
+            ->name('api.v1.admin.pages.index');
+        Route::post('/pages', [AdminPageController::class, 'store'])
+            ->name('api.v1.admin.pages.store');
+        Route::get('/pages/{id}', [AdminPageController::class, 'show'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.pages.show');
+        Route::put('/pages/{id}', [AdminPageController::class, 'update'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.pages.update');
+        Route::delete('/pages/{id}', [AdminPageController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.pages.destroy');
+        Route::post('/pages/{id}/restore', [AdminPageController::class, 'restore'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.pages.restore');
     });
