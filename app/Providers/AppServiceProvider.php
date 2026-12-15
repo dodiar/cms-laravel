@@ -24,7 +24,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('auth-login', function (Request $request): Limit {
-            $email = Str::lower((string) $request->input('email'));
+            $rawEmail = $request->input('email');
+            $email = is_string($rawEmail) ? Str::lower(trim($rawEmail)) : 'invalid-email';
 
             return Limit::perMinute(5)->by($email.'|'.$request->ip());
         });

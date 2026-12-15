@@ -15,6 +15,11 @@ use Illuminate\Support\Str;
 class AuthController extends Controller
 {
     /**
+     * Dummy bcrypt hash used when no user matches, keeping login timing comparable.
+     */
+    private const DUMMY_PASSWORD_HASH = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+
+    /**
      * Authenticate a user and issue a Sanctum personal access token.
      */
     public function login(LoginRequest $request): JsonResponse
@@ -23,8 +28,10 @@ class AuthController extends Controller
         $email = Str::lower($credentials['email']);
 
         $user = User::where('email', $email)->first();
+        $passwordHash = $user?->password ?? self::DUMMY_PASSWORD_HASH;
+        $passwordValid = Hash::check($credentials['password'], $passwordHash);
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        if (! $user || ! $passwordValid) {
             return response()->json([
                 'message' => 'Kredensial tidak valid.',
             ], 401);

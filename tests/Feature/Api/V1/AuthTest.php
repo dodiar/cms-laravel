@@ -16,6 +16,7 @@ class AuthTest extends TestCase
         parent::setUp();
 
         RateLimiter::clear('auth-test@example.com|127.0.0.1');
+        RateLimiter::clear('invalid-email|127.0.0.1');
     }
 
     public function test_active_user_can_login_and_receive_token_and_profile(): void
@@ -58,6 +59,43 @@ class AuthTest extends TestCase
     {
         $this->postJson('/api/v1/auth/login', [])
             ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email', 'password', 'device_name']);
+    }
+
+    public function test_login_rejects_non_string_email_with_422_instead_of_500(): void
+    {
+        $this->postJson('/api/v1/auth/login', [
+            'email' => [],
+            'password' => 'secret-password',
+            'device_name' => 'cli-client',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email']);
+    }
+
+    public function test_login_with_unregistered_email_returns_401(): void
+    {
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'missing-user@example.com',
+            'password' => 'secret-password',
+            'device_name' => 'cli-client',
+        ])->assertUnauthorized();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_api_errors_render_as_json_without_accept_json_header(): void
+    {
+        $this->withHeaders(['Accept' => '*/*'])
+            ->get('/api/v1/auth/me')
+            ->assertUnauthorized()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertJsonStructure(['message']);
+
+        $this->withHeaders(['Accept' => '*/*'])
+            ->post('/api/v1/auth/login', [])
+            ->assertUnprocessable()
+            ->assertHeader('Content-Type', 'application/json')
             ->assertJsonValidationErrors(['email', 'password', 'device_name']);
     }
 
