@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Api\V1\Admin\TagController as AdminTagController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
@@ -61,4 +62,15 @@ Route::prefix('admin')
         Route::post('/tags/{id}/restore', [AdminTagController::class, 'restore'])
             ->whereNumber('id')
             ->name('api.v1.admin.tags.restore');
+
+        Route::get('/media', [AdminMediaController::class, 'index'])
+            ->name('api.v1.admin.media.index');
+        Route::post('/media', [AdminMediaController::class, 'store'])
+            ->name('api.v1.admin.media.store');
+        Route::delete('/media/{id}', [AdminMediaController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.media.destroy');
+        Route::post('/media/{id}/restore', [AdminMediaController::class, 'restore'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.media.restore');
     });
