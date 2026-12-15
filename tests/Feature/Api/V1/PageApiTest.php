@@ -148,10 +148,14 @@ class PageApiTest extends TestCase
 
         $this->putJson('/api/v1/admin/pages/999999', [])->assertNotFound();
         $this->putJson("/api/v1/admin/pages/{$trashedPage->id}", [])->assertNotFound();
+        $this->deleteJson('/api/v1/admin/pages/999999')->assertNotFound();
 
         $publishedPage = Page::factory()->published()->for($editor, 'author')->create([
+            'slug' => 'halaman-terbit',
             'body' => 'Isi awal halaman terbit',
         ]);
+
+        $this->postJson("/api/v1/admin/pages/{$publishedPage->id}/restore")->assertNotFound();
 
         $this->putJson("/api/v1/admin/pages/{$publishedPage->id}", [
             'title' => 'Tanpa Body',
@@ -168,6 +172,16 @@ class PageApiTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['body']);
+
+        $this->putJson("/api/v1/admin/pages/{$publishedPage->id}", [
+            'title' => 'Halaman Terbit Diperbarui',
+            'slug' => 'halaman-terbit',
+            'body' => '<p>Isi valid yang diperbarui</p>',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Halaman Terbit Diperbarui')
+            ->assertJsonPath('data.slug', 'halaman-terbit')
+            ->assertJsonPath('data.status', 'published');
     }
 
     public function test_concurrent_slug_conflict_during_store_and_update_returns_422(): void
