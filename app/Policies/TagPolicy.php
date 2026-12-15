@@ -42,6 +42,6 @@ class TagPolicy
 
     public function forceDelete(User $user, Tag $tag): bool
     {
-        return $user->isEditor();
+        return false;
     }
 }

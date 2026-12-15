@@ -34,23 +34,30 @@ class PolicyAndScopeTest extends TestCase
             $this->assertTrue($admin->can($ability, User::class));
         }
 
-        foreach (['view', 'update', 'publish', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'update', 'publish', 'delete', 'restore'] as $ability) {
             $this->assertTrue($admin->can($ability, $post));
             $this->assertTrue($admin->can($ability, $page));
         }
 
-        foreach (['view', 'update', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'update', 'delete', 'restore'] as $ability) {
             $this->assertTrue($admin->can($ability, $category));
             $this->assertTrue($admin->can($ability, $tag));
         }
 
-        foreach (['view', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'delete', 'restore'] as $ability) {
             $this->assertTrue($admin->can($ability, $media));
         }
 
-        foreach (['view', 'update', 'delete'] as $ability) {
+        foreach (['view', 'update'] as $ability) {
             $this->assertTrue($admin->can($ability, $otherUser));
         }
+
+        $this->assertFalse($admin->can('delete', $otherUser));
+        $this->assertFalse($admin->can('forceDelete', $post));
+        $this->assertFalse($admin->can('forceDelete', $page));
+        $this->assertFalse($admin->can('forceDelete', $category));
+        $this->assertFalse($admin->can('forceDelete', $tag));
+        $this->assertFalse($admin->can('forceDelete', $media));
     }
 
     public function test_editor_can_manage_content_taxonomies_and_media_but_not_users(): void
@@ -63,19 +70,25 @@ class PolicyAndScopeTest extends TestCase
         $tag = Tag::factory()->create();
         $media = Media::factory()->for($otherUser, 'uploader')->create();
 
-        foreach (['view', 'update', 'publish', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'update', 'publish', 'delete', 'restore'] as $ability) {
             $this->assertTrue($editor->can($ability, $post));
             $this->assertTrue($editor->can($ability, $page));
         }
 
-        foreach (['view', 'update', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'update', 'delete', 'restore'] as $ability) {
             $this->assertTrue($editor->can($ability, $category));
             $this->assertTrue($editor->can($ability, $tag));
         }
 
-        foreach (['view', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'delete', 'restore'] as $ability) {
             $this->assertTrue($editor->can($ability, $media));
         }
+
+        $this->assertFalse($editor->can('forceDelete', $post));
+        $this->assertFalse($editor->can('forceDelete', $page));
+        $this->assertFalse($editor->can('forceDelete', $category));
+        $this->assertFalse($editor->can('forceDelete', $tag));
+        $this->assertFalse($editor->can('forceDelete', $media));
 
         $this->assertFalse($editor->can('viewAny', User::class));
         $this->assertFalse($editor->can('create', User::class));
@@ -108,17 +121,21 @@ class PolicyAndScopeTest extends TestCase
         $this->assertTrue($author->can('viewAny', Media::class));
         $this->assertTrue($author->can('create', Media::class));
 
-        foreach (['view', 'update', 'publish', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'update', 'publish', 'delete', 'restore'] as $ability) {
             $this->assertTrue($author->can($ability, $ownPost));
             $this->assertFalse($author->can($ability, $otherPost));
             $this->assertTrue($author->can($ability, $ownPage));
             $this->assertFalse($author->can($ability, $otherPage));
         }
 
-        foreach (['view', 'delete', 'restore', 'forceDelete'] as $ability) {
+        foreach (['view', 'delete', 'restore'] as $ability) {
             $this->assertTrue($author->can($ability, $ownMedia));
             $this->assertFalse($author->can($ability, $otherMedia));
         }
+
+        $this->assertFalse($author->can('forceDelete', $ownPost));
+        $this->assertFalse($author->can('forceDelete', $ownPage));
+        $this->assertFalse($author->can('forceDelete', $ownMedia));
 
         foreach (['viewAny', 'create'] as $ability) {
             $this->assertFalse($author->can($ability, Category::class));

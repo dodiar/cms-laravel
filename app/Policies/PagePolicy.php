@@ -48,6 +48,6 @@ class PagePolicy
 
     public function forceDelete(User $user, Page $page): bool
     {
-        return $user->isEditor() || $page->author_id === $user->id;
+        return false;
     }
 }

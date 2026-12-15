@@ -7,7 +7,21 @@ use App\Policies\Concerns\HandlesUserAuthorization;
 
 class UserPolicy
 {
-    use HandlesUserAuthorization;
+    use HandlesUserAuthorization {
+        before as protected authorizeBase;
+    }
+
+    /**
+     * User deletion is disabled in the MVP, even for admins.
+     */
+    public function before(User $user, string $ability): ?bool
+    {
+        if ($ability === 'delete') {
+            return false;
+        }
+
+        return $this->authorizeBase($user, $ability);
+    }
 
     public function viewAny(User $user): bool
     {

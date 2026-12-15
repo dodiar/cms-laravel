@@ -7,11 +7,11 @@ use App\Models\User;
 trait HandlesUserAuthorization
 {
     /**
-     * Deny inactive users globally and grant full access to active admins.
+     * Deny inactive users and MVP-disabled abilities, and grant access to active admins.
      */
     public function before(User $user, string $ability): ?bool
     {
-        if (! $user->isActive()) {
+        if (! $user->isActive() || $ability === 'forceDelete') {
             return false;
         }
 

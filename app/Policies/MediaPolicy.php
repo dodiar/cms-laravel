@@ -38,6 +38,6 @@ class MediaPolicy
 
     public function forceDelete(User $user, Media $media): bool
     {
-        return $user->isEditor() || $media->uploaded_by === $user->id;
+        return false;
     }
 }

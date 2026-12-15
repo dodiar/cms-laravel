@@ -48,6 +48,6 @@ class PostPolicy
 
     public function forceDelete(User $user, Post $post): bool
     {
-        return $user->isEditor() || $post->author_id === $user->id;
+        return false;
     }
 }
