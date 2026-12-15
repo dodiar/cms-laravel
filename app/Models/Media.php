@@ -6,6 +6,7 @@ use Database\Factories\MediaFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Media extends Model
@@ -52,5 +53,15 @@ class Media extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    /**
+     * Get the posts using this media as their cover image.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function coverPosts(): HasMany
+    {
+        return $this->hasMany(Post::class, 'cover_media_id');
     }
 }

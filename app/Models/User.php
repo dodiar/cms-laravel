@@ -72,4 +72,24 @@ class User extends Authenticatable
     {
         return $this->hasMany(Media::class, 'uploaded_by');
     }
+
+    /**
+     * Get the posts authored by the user.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class, 'author_id');
+    }
+
+    /**
+     * Get the pages authored by the user.
+     *
+     * @return HasMany<Page, $this>
+     */
+    public function pages(): HasMany
+    {
+        return $this->hasMany(Page::class, 'author_id');
+    }
 }
