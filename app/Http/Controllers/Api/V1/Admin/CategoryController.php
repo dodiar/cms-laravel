@@ -7,11 +7,13 @@ use App\Http\Requests\Category\StoreCategoryRequest;
 use App\Http\Requests\Category\UpdateCategoryRequest;
 use App\Http\Resources\CategoryResource;
 use App\Models\Category;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
@@ -38,7 +40,11 @@ class CategoryController extends Controller
     {
         Gate::authorize('create', Category::class);
 
-        $category = Category::create($request->validated());
+        try {
+            $category = Category::create($request->validated());
+        } catch (QueryException $exception) {
+            $this->rethrowUnlessSlugUniqueViolation($exception);
+        }
 
         return CategoryResource::make($category)
             ->response()
@@ -68,7 +74,11 @@ class CategoryController extends Controller
 
         Gate::authorize('update', $category);
 
-        $category->update($request->validated());
+        try {
+            $category->update($request->validated());
+        } catch (QueryException $exception) {
+            $this->rethrowUnlessSlugUniqueViolation($exception);
+        }
 
         return CategoryResource::make($category->fresh());
     }
@@ -103,5 +113,22 @@ class CategoryController extends Controller
         $category->restore();
 
         return CategoryResource::make($category->fresh());
+    }
+
+    /**
+     * Convert concurrent slug unique constraint violations into a 422 validation error.
+     */
+    private function rethrowUnlessSlugUniqueViolation(QueryException $exception): never
+    {
+        $sqlState = $exception->errorInfo[0] ?? null;
+        $driverCode = $exception->errorInfo[1] ?? null;
+
+        if ($sqlState === '23000' && $driverCode === 1062 && str_contains($exception->getMessage(), 'categories_slug_unique')) {
+            throw ValidationException::withMessages([
+                'slug' => [__('validation.unique', ['attribute' => 'slug'])],
+            ]);
+        }
+
+        throw $exception;
     }
 }

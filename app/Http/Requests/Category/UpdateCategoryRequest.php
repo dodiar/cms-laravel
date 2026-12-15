@@ -13,11 +13,11 @@ class UpdateCategoryRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $category = Category::find($this->route('id'));
-
-        if (! $category) {
-            return $this->user()?->can('viewAny', Category::class) ?? false;
+        if (! ($this->user()?->can('viewAny', Category::class) ?? false)) {
+            return false;
         }
+
+        $category = Category::findOrFail($this->route('id'));
 
         return $this->user()?->can('update', $category) ?? false;
     }
