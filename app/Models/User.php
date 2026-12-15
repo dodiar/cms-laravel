@@ -93,4 +93,35 @@ class User extends Authenticatable
     {
         return $this->hasMany(Page::class, 'author_id');
     }
+
+    /**
+     * Determine whether the user account is active.
+     */
+    public function isActive(): bool
+    {
+        return (bool) $this->is_active;
+    }
+
+    /**
+     * Determine whether the user has any of the given roles.
+     */
+    public function hasRole(UserRole ...$roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(UserRole::Admin);
+    }
+
+    public function isEditor(): bool
+    {
+        return $this->hasRole(UserRole::Editor);
+    }
+
+    public function isAuthor(): bool
+    {
+        return $this->hasRole(UserRole::Author);
+    }
 }

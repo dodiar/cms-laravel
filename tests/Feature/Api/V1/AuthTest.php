@@ -191,4 +191,28 @@ class AuthTest extends TestCase
             ->assertJsonPath('user.id', $user->id)
             ->assertJsonPath('user.role', 'admin');
     }
+
+    public function test_token_issued_before_deactivation_cannot_access_private_endpoints(): void
+    {
+        $user = User::factory()->editor()->create();
+        $token = $user->createToken('device-1')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
+
+        $user->update(['is_active' => false]);
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/me')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Akun pengguna tidak aktif.');
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/logout')
+            ->assertForbidden();
+    }
 }
