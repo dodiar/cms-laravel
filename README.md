@@ -130,3 +130,42 @@ Untuk memperbaiki format kode secara otomatis:
 ```bash
 ./vendor/bin/pint
 ```
+
+## Autentikasi API (`/api/v1`)
+
+API menggunakan **Laravel Sanctum** dengan prefix `/api/v1`.
+
+### 1. Memperoleh Token (`POST /api/v1/auth/login`)
+
+Endpoint login dibatasi dengan rate limiting (maksimal 5 percobaan per menit per kombinasi email dan IP; mengembalikan HTTP `429` jika terlampaui). Token plaintext hanya dikembalikan saat login berhasil.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@example.com",
+    "password": "password",
+    "device_name": "postman"
+  }'
+```
+
+### 2. Menggunakan Token (`GET /api/v1/auth/me`)
+
+Sertakan header `Authorization: Bearer <token>` pada setiap request ke endpoint terproteksi:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/auth/me \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <token>"
+```
+
+### 3. Mencabut Token (`POST /api/v1/auth/logout`)
+
+Mencabut token yang sedang digunakan saat ini dan mengembalikan HTTP `204 No Content`:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/logout \
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer <token>"
+```
