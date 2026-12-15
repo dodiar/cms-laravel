@@ -89,9 +89,23 @@ Untuk build aset produksi:
 npm run build
 ```
 
-## Menjalankan Tes
+## Menjalankan Tes & Pemeriksaan Kode
 
-Pengujian menggunakan konfigurasi pada `phpunit.xml` (default SQLite `:memory:` untuk isolasi tes):
+### Database Khusus Testing
+
+Pengujian dijalankan pada environment `APP_ENV=testing` menggunakan database MySQL terpisah (`cms_laravel_testing`) sesuai konfigurasi di `phpunit.xml` agar data database pengembangan (`cms_laravel`) tidak terpengaruh.
+
+1. Buat database testing di MySQL lokal:
+   ```sql
+   CREATE DATABASE cms_laravel_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+2. *(Opsional)* Jika kredensial atau host MySQL testing berbeda dari `.env`, salin `.env.testing.example` menjadi `.env.testing` dan sesuaikan nilainya (jangan pernah commit `.env.testing` atau rahasia ke repositori):
+   ```bash
+   cp .env.testing.example .env.testing
+   ```
+   *(Di Windows PowerShell/CMD, gunakan `copy .env.testing.example .env.testing`.)*
+
+### Menjalankan Pengujian
 
 ```bash
 php artisan test
@@ -101,4 +115,18 @@ Atau melalui skrip Composer (membersihkan cache konfigurasi terlebih dahulu):
 
 ```bash
 composer test
+```
+
+### Pemeriksaan Gaya Kode (Laravel Pint)
+
+Periksa kepatuhan gaya kode tanpa mengubah file:
+
+```bash
+./vendor/bin/pint --test
+```
+
+Untuk memperbaiki format kode secara otomatis:
+
+```bash
+./vendor/bin/pint
 ```
