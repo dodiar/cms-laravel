@@ -76,19 +76,61 @@ class PostAndPageTest extends TestCase
         $this->assertTrue($editor->pages->contains($publishedPage));
     }
 
-    public function test_post_and_page_slugs_remain_unique_when_soft_deleted(): void
+    public function test_draft_post_and_page_can_be_saved_without_body(): void
     {
         $author = User::factory()->author()->create();
 
-        $post = Post::factory()->for($author, 'author')->create(['slug' => 'artikel-pertama']);
+        $draftPost = Post::create([
+            'author_id' => $author->id,
+            'title' => 'Draft Tanpa Isi',
+            'slug' => 'draft-tanpa-isi',
+            'body' => null,
+            'status' => ContentStatus::Draft,
+        ]);
+
+        $draftPage = Page::create([
+            'author_id' => $author->id,
+            'title' => 'Halaman Draft Tanpa Isi',
+            'slug' => 'halaman-draft-tanpa-isi',
+            'body' => null,
+            'status' => ContentStatus::Draft,
+        ]);
+
+        $this->assertNull($draftPost->fresh()->body);
+        $this->assertSame(ContentStatus::Draft, $draftPost->fresh()->status);
+        $this->assertNull($draftPage->fresh()->body);
+        $this->assertSame(ContentStatus::Draft, $draftPage->fresh()->status);
+    }
+
+    public function test_post_and_page_slugs_remain_unique_when_soft_deleted(): void
+    {
+        $author = User::factory()->author()->create();
+        $category = Category::factory()->create();
+        $coverMedia = Media::factory()->for($author, 'uploader')->create();
+
+        $post = Post::factory()
+            ->for($author, 'author')
+            ->for($category, 'category')
+            ->for($coverMedia, 'coverMedia')
+            ->create(['slug' => 'artikel-pertama']);
         $post->delete();
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
 
         try {
-            Post::factory()->for($author, 'author')->create(['slug' => 'artikel-pertama']);
+            Post::create([
+                'author_id' => $author->id,
+                'category_id' => $category->id,
+                'cover_media_id' => $coverMedia->id,
+                'title' => 'Artikel Duplikat',
+                'slug' => 'artikel-pertama',
+                'body' => 'Isi artikel duplikat.',
+                'status' => ContentStatus::Draft,
+            ]);
             $this->fail('Expected QueryException when reusing soft-deleted post slug.');
         } catch (QueryException $exception) {
-            $this->assertNotEmpty($exception->getMessage());
+            $this->assertSame('23000', $exception->errorInfo[0] ?? null);
+            $this->assertSame(1062, $exception->errorInfo[1] ?? null);
+            $this->assertStringContainsString('posts_slug_unique', $exception->getMessage());
         }
 
         $page = Page::factory()->for($author, 'author')->create(['slug' => 'tentang-kami']);
@@ -96,10 +138,18 @@ class PostAndPageTest extends TestCase
         $this->assertSoftDeleted('pages', ['id' => $page->id]);
 
         try {
-            Page::factory()->for($author, 'author')->create(['slug' => 'tentang-kami']);
+            Page::create([
+                'author_id' => $author->id,
+                'title' => 'Halaman Duplikat',
+                'slug' => 'tentang-kami',
+                'body' => 'Isi halaman duplikat.',
+                'status' => ContentStatus::Draft,
+            ]);
             $this->fail('Expected QueryException when reusing soft-deleted page slug.');
         } catch (QueryException $exception) {
-            $this->assertNotEmpty($exception->getMessage());
+            $this->assertSame('23000', $exception->errorInfo[0] ?? null);
+            $this->assertSame(1062, $exception->errorInfo[1] ?? null);
+            $this->assertStringContainsString('pages_slug_unique', $exception->getMessage());
         }
     }
 

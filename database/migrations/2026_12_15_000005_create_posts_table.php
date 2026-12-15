@@ -24,7 +24,7 @@ return new class extends Migration
             $table->string('title');
             $table->string('slug')->unique();
             $table->text('excerpt')->nullable();
-            $table->longText('body');
+            $table->longText('body')->nullable();
             $table->enum('status', ContentStatus::values())->default(ContentStatus::Draft->value);
             $table->timestamp('published_at')->nullable();
             $table->timestamps();

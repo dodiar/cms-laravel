@@ -21,7 +21,7 @@ return new class extends Migration
             $table->foreignId('author_id')->constrained('users')->restrictOnDelete();
             $table->string('title');
             $table->string('slug')->unique();
-            $table->longText('body');
+            $table->longText('body')->nullable();
             $table->enum('status', ContentStatus::values())->default(ContentStatus::Draft->value);
             $table->timestamp('published_at')->nullable();
             $table->timestamps();
