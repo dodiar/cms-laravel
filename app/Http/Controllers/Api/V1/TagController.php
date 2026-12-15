@@ -19,7 +19,9 @@ class TagController extends Controller
 
         $tags = Tag::query()
             ->orderBy('name')
-            ->paginate($perPage);
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
         return TagResource::collection($tags);
     }

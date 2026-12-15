@@ -45,6 +45,80 @@ class TagApiTest extends TestCase
             ->assertJsonMissing(['id' => $trashed->id]);
     }
 
+    public function test_public_tags_pagination_preserves_per_page_and_uses_stable_id_tie_breaker(): void
+    {
+        $duplicateTags = Tag::factory()->count(6)->sequence(
+            fn ($sequence) => [
+                'name' => 'Sama Nama',
+                'slug' => sprintf('sama-nama-%02d', $sequence->index + 1),
+            ]
+        )->create();
+
+        $firstPage = $this->getJson('/api/v1/tags?per_page=5');
+
+        $firstPage->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.total', 6);
+
+        $nextUrl = $firstPage->json('links.next');
+        $this->assertNotNull($nextUrl);
+        $this->assertStringContainsString('per_page=5', $nextUrl);
+
+        $secondPage = $this->getJson($nextUrl);
+
+        $secondPage->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('data.0.id', $duplicateTags->last()->id);
+
+        $firstPageIds = collect($firstPage->json('data'))->pluck('id')->all();
+        $this->assertSame($duplicateTags->take(5)->pluck('id')->all(), $firstPageIds);
+    }
+
+    public function test_admin_trash_pagination_preserves_trash_filter_across_pages(): void
+    {
+        $editor = User::factory()->editor()->create();
+        Sanctum::actingAs($editor);
+
+        Tag::factory()->count(3)->sequence(
+            fn ($sequence) => [
+                'name' => 'Sama Nama',
+                'slug' => sprintf('aktif-sama-%02d', $sequence->index + 1),
+            ]
+        )->create();
+
+        $trashedTags = Tag::factory()->count(17)->sequence(
+            fn ($sequence) => [
+                'name' => 'Sama Nama',
+                'slug' => sprintf('trash-sama-%02d', $sequence->index + 1),
+            ]
+        )->create();
+
+        $trashedTags->each->delete();
+
+        $firstPage = $this->getJson('/api/v1/admin/tags?trash=1');
+
+        $firstPage->assertOk()
+            ->assertJsonCount(15, 'data')
+            ->assertJsonPath('meta.total', 17);
+
+        $nextUrl = $firstPage->json('links.next');
+        $this->assertNotNull($nextUrl);
+        $this->assertStringContainsString('trash=1', $nextUrl);
+
+        $secondPage = $this->getJson($nextUrl);
+
+        $secondPage->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.total', 17);
+
+        $secondPageIds = collect($secondPage->json('data'))->pluck('id')->all();
+        $this->assertSame($trashedTags->slice(15)->pluck('id')->values()->all(), $secondPageIds);
+    }
+
     public function test_unauthenticated_author_and_inactive_users_are_rejected_on_admin_tag_routes(): void
     {
         $tag = Tag::factory()->create();

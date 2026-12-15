@@ -24,11 +24,17 @@ class TagController extends Controller
     {
         Gate::authorize('viewAny', Tag::class);
 
+        $perPage = min(max($request->integer('per_page', 15), 1), 100);
+
         $query = $request->boolean('trash')
             ? Tag::onlyTrashed()
             : Tag::query();
 
-        $tags = $query->orderBy('name')->paginate(15);
+        $tags = $query
+            ->orderBy('name')
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
         return TagResource::collection($tags);
     }
