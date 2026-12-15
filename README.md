@@ -169,3 +169,30 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/logout \
   -H "Accept: application/json" \
   -H "Authorization: Bearer <token>"
 ```
+
+## Otorisasi, Policy & Akun Aktif
+
+### Matriks Hak Akses
+
+- **Admin**: mengelola seluruh artikel (`Post`), halaman (`Page`), kategori (`Category`), tag (`Tag`), media (`Media`), dan pengguna (`User`).
+- **Editor**: mengelola seluruh `Post`, `Page`, `Category`, `Tag`, dan `Media`, tetapi **tidak** mengelola `User`.
+- **Author**: membuat dan mengelola `Post` dan `Page` miliknya sendiri (`author_id`), serta mengunggah, melihat, menghapus, atau memulihkan `Media` miliknya sendiri (`uploaded_by`). Tidak dapat mengelola `Category`, `Tag`, atau `User`.
+- **Akun nonaktif (`is_active = false`)**: ditolak di seluruh Policy dan middleware `active` (`EnsureUserIsActive`), termasuk jika menggunakan token Sanctum yang diterbitkan sebelum akun dinonaktifkan.
+
+### Pemanggilan Policy dan Pembatasan Daftar di Controller
+
+1. **Lindungi rute privat** dengan middleware `['auth:sanctum', 'active']` untuk API atau `['auth', 'active']` untuk web admin.
+2. **Otorisasi aksi pada controller** menggunakan `Gate::authorize(...)` (atau `$request->user()->can(...)`):
+   ```php
+   Gate::authorize('viewAny', Post::class);
+   Gate::authorize('update', $post);
+   Gate::authorize('publish', $post);
+   Gate::authorize('delete', $post);
+   Gate::authorize('restore', $post);
+   ```
+3. **Batasi query daftar** untuk endpoint pengelolaan admin menggunakan scope `visibleTo($user)` agar Author hanya melihat miliknya:
+   ```php
+   $posts = Post::query()->visibleTo($request->user())->latest()->paginate();
+   $pages = Page::query()->visibleTo($request->user())->latest()->paginate();
+   $media = Media::query()->visibleTo($request->user())->latest()->paginate();
+   ```

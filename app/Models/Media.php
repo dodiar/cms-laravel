@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasOwnerVisibilityScope;
 use Database\Factories\MediaFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Media extends Model
 {
     /** @use HasFactory<MediaFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, HasOwnerVisibilityScope, SoftDeletes;
 
     /**
      * The table associated with the model.
@@ -63,5 +64,10 @@ class Media extends Model
     public function coverPosts(): HasMany
     {
         return $this->hasMany(Post::class, 'cover_media_id');
+    }
+
+    protected static function ownerColumn(): string
+    {
+        return 'uploaded_by';
     }
 }

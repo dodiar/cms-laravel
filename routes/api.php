@@ -8,7 +8,7 @@ Route::prefix('auth')->group(function () {
         ->middleware('throttle:auth-login')
         ->name('api.v1.auth.login');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])
             ->name('api.v1.auth.me');
         Route::post('/logout', [AuthController::class, 'logout'])
