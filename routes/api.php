@@ -1,12 +1,16 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Api\V1\Admin\TagController as AdminTagController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\TagController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/categories', [CategoryController::class, 'index'])
     ->name('api.v1.categories.index');
+Route::get('/tags', [TagController::class, 'index'])
+    ->name('api.v1.tags.index');
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
@@ -40,4 +44,21 @@ Route::prefix('admin')
         Route::post('/categories/{id}/restore', [AdminCategoryController::class, 'restore'])
             ->whereNumber('id')
             ->name('api.v1.admin.categories.restore');
+
+        Route::get('/tags', [AdminTagController::class, 'index'])
+            ->name('api.v1.admin.tags.index');
+        Route::post('/tags', [AdminTagController::class, 'store'])
+            ->name('api.v1.admin.tags.store');
+        Route::get('/tags/{id}', [AdminTagController::class, 'show'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.tags.show');
+        Route::put('/tags/{id}', [AdminTagController::class, 'update'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.tags.update');
+        Route::delete('/tags/{id}', [AdminTagController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.tags.destroy');
+        Route::post('/tags/{id}/restore', [AdminTagController::class, 'restore'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.tags.restore');
     });
