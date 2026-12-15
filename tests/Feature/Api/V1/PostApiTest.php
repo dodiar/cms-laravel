@@ -61,8 +61,17 @@ class PostApiTest extends TestCase
         $this->putJson("/api/v1/admin/posts/{$otherPost->id}", [])->assertForbidden();
         $this->deleteJson("/api/v1/admin/posts/{$otherPost->id}")->assertForbidden();
 
+        $ownPost->delete();
         $otherPost->delete();
+
+        $this->getJson('/api/v1/admin/posts?trash=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $ownPost->id);
+
         $this->postJson("/api/v1/admin/posts/{$otherPost->id}/restore")->assertForbidden();
+
+        $ownPost->restore();
 
         Sanctum::actingAs($editor);
 
@@ -177,6 +186,57 @@ class PostApiTest extends TestCase
         $this->putJson("/api/v1/admin/posts/{$trashedPost->id}", [])->assertNotFound();
     }
 
+    public function test_author_cannot_attach_other_users_media_and_published_post_requires_body(): void
+    {
+        $author = User::factory()->author()->create();
+        $otherUser = User::factory()->editor()->create();
+
+        $otherMedia = Media::factory()->for($otherUser, 'uploader')->create();
+        $ownMedia = Media::factory()->for($author, 'uploader')->create();
+
+        Sanctum::actingAs($author);
+
+        $this->postJson('/api/v1/admin/posts', [
+            'title' => 'Coba IDOR Media',
+            'slug' => 'coba-idor-media',
+            'cover_media_id' => $otherMedia->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['cover_media_id']);
+
+        $publishedPostWithEditorMedia = Post::factory()->published()->for($author, 'author')->create([
+            'cover_media_id' => $otherMedia->id,
+            'body' => 'Konten awal terbit',
+        ]);
+
+        $this->putJson("/api/v1/admin/posts/{$publishedPostWithEditorMedia->id}", [
+            'title' => 'Update Tanpa Body',
+            'slug' => 'update-tanpa-body',
+            'body' => null,
+            'cover_media_id' => $otherMedia->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['body']);
+
+        $this->putJson("/api/v1/admin/posts/{$publishedPostWithEditorMedia->id}", [
+            'title' => 'Update Body Spasi',
+            'slug' => 'update-body-spasi',
+            'body' => '   ',
+            'cover_media_id' => $ownMedia->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['body']);
+
+        $this->putJson("/api/v1/admin/posts/{$publishedPostWithEditorMedia->id}", [
+            'title' => 'Update Valid Tetap Pakai Cover Lama',
+            'slug' => 'update-valid-cover-lama',
+            'body' => 'Konten diperbarui',
+            'cover_media_id' => $otherMedia->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.cover_media_id', $otherMedia->id);
+    }
+
     public function test_concurrent_slug_conflict_returns_422(): void
     {
         $editor = User::factory()->editor()->create();
@@ -200,6 +260,33 @@ class PostApiTest extends TestCase
         $this->postJson('/api/v1/admin/posts', [
             'title' => 'Kalah Race',
             'slug' => 'konflik-post',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['slug']);
+
+        $existing = Post::factory()->for($editor, 'author')->create([
+            'slug' => 'post-awal',
+            'cover_media_id' => null,
+        ]);
+
+        $updatedConflict = false;
+        Post::updating(function (Post $post) use (&$updatedConflict, $editor): void {
+            if (! $updatedConflict && $post->slug === 'konflik-update-post') {
+                $updatedConflict = true;
+                DB::table('posts')->insert([
+                    'author_id' => $editor->id,
+                    'title' => 'Pemenang Update',
+                    'slug' => 'konflik-update-post',
+                    'status' => ContentStatus::Draft->value,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $this->putJson("/api/v1/admin/posts/{$existing->id}", [
+            'title' => 'Kalah Update',
+            'slug' => 'konflik-update-post',
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['slug']);
@@ -239,6 +326,10 @@ class PostApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $draftMatch->id);
+
+        $this->getJson('/api/v1/admin/posts?search[]=laravel')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
 
         $this->getJson('/api/v1/admin/posts?status=published')
             ->assertOk()

@@ -37,7 +37,8 @@ class PostController extends Controller
         $query->visibleTo($request->user())
             ->with(['author', 'category', 'coverMedia', 'tags']);
 
-        $search = trim((string) $request->query('search', ''));
+        $rawSearch = $request->query('search');
+        $search = is_string($rawSearch) ? trim($rawSearch) : '';
         if ($search !== '') {
             $escaped = addcslashes($search, '%_\\');
             $query->where(function (Builder $builder) use ($escaped): void {

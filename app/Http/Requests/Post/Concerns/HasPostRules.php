@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests\Post\Concerns;
 
+use App\Enums\ContentStatus;
+use App\Models\Post;
+use Closure;
 use Illuminate\Validation\Rule;
 
 trait HasPostRules
@@ -11,12 +14,39 @@ trait HasPostRules
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function postRules(?int $ignorePostId = null): array
+    protected function postRules(?Post $existingPost = null): array
     {
         $slugUnique = Rule::unique('posts', 'slug');
 
-        if ($ignorePostId !== null) {
-            $slugUnique = $slugUnique->ignore($ignorePostId);
+        if ($existingPost !== null) {
+            $slugUnique = $slugUnique->ignore($existingPost->id);
+        }
+
+        $bodyRules = $existingPost?->status === ContentStatus::Published
+            ? [
+                'required',
+                'string',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (is_string($value) && trim($value) === '') {
+                        $fail('Isi artikel wajib diisi untuk artikel yang sudah dipublikasikan.');
+                    }
+                },
+            ]
+            : ['nullable', 'string'];
+
+        $coverMediaExists = Rule::exists('media', 'id')->whereNull('deleted_at');
+        $user = $this->user();
+
+        if ($user !== null && $user->isAuthor()) {
+            $existingCoverMediaId = $existingPost?->cover_media_id;
+
+            $coverMediaExists->where(function ($query) use ($user, $existingCoverMediaId): void {
+                $query->where('uploaded_by', $user->id);
+
+                if ($existingCoverMediaId !== null) {
+                    $query->orWhere('id', $existingCoverMediaId);
+                }
+            });
         }
 
         return [
@@ -29,7 +59,7 @@ trait HasPostRules
                 $slugUnique,
             ],
             'excerpt' => ['nullable', 'string'],
-            'body' => ['nullable', 'string'],
+            'body' => $bodyRules,
             'category_id' => [
                 'nullable',
                 'integer',
@@ -38,7 +68,7 @@ trait HasPostRules
             'cover_media_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('media', 'id')->whereNull('deleted_at'),
+                $coverMediaExists,
             ],
             'tag_ids' => ['nullable', 'array'],
             'tag_ids.*' => [

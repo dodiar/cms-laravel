@@ -10,6 +10,8 @@ class UpdatePostRequest extends FormRequest
 {
     use HasPostRules;
 
+    private ?Post $resolvedPost = null;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -19,9 +21,9 @@ class UpdatePostRequest extends FormRequest
             return false;
         }
 
-        $post = Post::findOrFail($this->route('id'));
+        $this->resolvedPost = Post::findOrFail($this->route('id'));
 
-        return $this->user()?->can('update', $post) ?? false;
+        return $this->user()?->can('update', $this->resolvedPost) ?? false;
     }
 
     /**
@@ -31,6 +33,8 @@ class UpdatePostRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->postRules((int) $this->route('id'));
+        $post = $this->resolvedPost ?? Post::find($this->route('id'));
+
+        return $this->postRules($post);
     }
 }
