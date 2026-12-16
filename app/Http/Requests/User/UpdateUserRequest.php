@@ -3,14 +3,16 @@
 namespace App\Http\Requests\User;
 
 use App\Enums\UserRole;
+use App\Http\Requests\User\Concerns\HasUserPasswordRules;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class UpdateUserRequest extends FormRequest
 {
+    use HasUserPasswordRules;
+
     private ?User $resolvedUser = null;
 
     /**
@@ -60,7 +62,7 @@ class UpdateUserRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email')->ignore($userId),
             ],
-            'password' => ['nullable', 'string', Password::min(8)],
+            'password' => $this->passwordRules(required: false),
             'role' => ['sometimes', 'required', Rule::enum(UserRole::class)],
             'is_active' => ['sometimes', 'boolean'],
         ];

@@ -217,4 +217,138 @@ class UserApiTest extends TestCase
             ->getJson('/api/v1/auth/me')
             ->assertUnauthorized();
     }
+
+    public function test_resetting_password_revokes_existing_tokens_and_allows_login_with_new_password(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $editor = User::factory()->editor()->create([
+            'email' => 'reset-target@example.com',
+            'password' => 'old-password-123',
+            'remember_token' => 'old-remember-token',
+        ]);
+
+        $oldToken = $editor->createToken('old-device')->plainTextToken;
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/admin/users/{$editor->id}", [
+                'password' => 'new-password-456',
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertNotSame('old-remember-token', $editor->fresh()->remember_token);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($oldToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertUnauthorized();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'reset-target@example.com',
+            'password' => 'old-password-123',
+            'device_name' => 'device',
+        ])->assertUnauthorized();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'reset-target@example.com',
+            'password' => 'new-password-456',
+            'device_name' => 'device',
+        ])->assertOk()->assertJsonStructure(['token']);
+    }
+
+    public function test_concurrent_deactivation_during_login_does_not_leave_usable_token_after_reactivation(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $editor = User::factory()->editor()->create([
+            'email' => 'race-login@example.com',
+            'password' => 'secret-pass-123',
+            'is_active' => true,
+        ]);
+
+        $deactivatedDuringLogin = false;
+        User::retrieved(function (User $retrieved) use ($editor, &$deactivatedDuringLogin): void {
+            if (! $deactivatedDuringLogin && $retrieved->is($editor)) {
+                $deactivatedDuringLogin = true;
+                DB::table('users')
+                    ->where('id', $editor->id)
+                    ->update(['is_active' => false]);
+            }
+        });
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'race-login@example.com',
+            'password' => 'secret-pass-123',
+            'device_name' => 'race-device',
+        ])->assertForbidden();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        $this->actingAs($admin, 'sanctum')
+            ->putJson("/api/v1/admin/users/{$editor->id}", ['is_active' => true])
+            ->assertOk();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_password_exceeding_72_bytes_is_rejected_on_create_and_update(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->author()->create();
+        Sanctum::actingAs($admin);
+
+        $tooLongAscii = str_repeat('a', 73);
+        $tooLongMultibyte = str_repeat('é', 37); // 37 chars, 74 bytes
+        $exactLimitMultibyte = str_repeat('é', 36); // 36 chars, 72 bytes
+
+        $this->postJson('/api/v1/admin/users', [
+            'name' => 'Too Long ASCII',
+            'email' => 'ascii73@example.com',
+            'password' => $tooLongAscii,
+            'role' => 'author',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
+
+        $this->postJson('/api/v1/admin/users', [
+            'name' => 'Too Long UTF8',
+            'email' => 'utf74@example.com',
+            'password' => $tooLongMultibyte,
+            'role' => 'author',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
+
+        $this->postJson('/api/v1/admin/users', [
+            'name' => 'Exact UTF8',
+            'email' => 'utf72@example.com',
+            'password' => $exactLimitMultibyte,
+            'role' => 'author',
+        ])->assertCreated();
+
+        $this->putJson("/api/v1/admin/users/{$target->id}", [
+            'password' => $tooLongMultibyte,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
+
+        $this->putJson("/api/v1/admin/users/{$target->id}", [
+            'password' => $exactLimitMultibyte,
+        ])->assertOk();
+    }
+
+    public function test_two_admins_updated_in_sequence_always_preserve_at_least_one_active_admin(): void
+    {
+        $adminOne = User::factory()->admin()->create();
+        $adminTwo = User::factory()->admin()->create();
+
+        Sanctum::actingAs($adminOne);
+
+        $this->putJson("/api/v1/admin/users/{$adminTwo->id}", [
+            'is_active' => false,
+        ])->assertOk();
+
+        $this->putJson("/api/v1/admin/users/{$adminOne->id}", [
+            'is_active' => false,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['is_active']);
+
+        $this->assertSame(
+            1,
+            User::where('role', UserRole::Admin)->where('is_active', true)->count()
+        );
+    }
 }

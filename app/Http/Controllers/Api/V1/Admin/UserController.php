@@ -16,6 +16,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
@@ -118,13 +119,29 @@ class UserController extends Controller
             'is_active',
         ]);
 
-        if (isset($validated['password']) && $validated['password'] !== '') {
+        $passwordChanged = isset($validated['password']) && $validated['password'] !== '';
+        if ($passwordChanged) {
             $attributes['password'] = $validated['password'];
         }
 
         try {
-            DB::transaction(function () use ($id, $attributes, $validated): void {
-                $lockedUser = User::lockForUpdate()->findOrFail($id);
+            DB::transaction(function () use ($id, $attributes, $validated, $passwordChanged): void {
+                $lockedUsers = User::query()
+                    ->where(function (Builder $query) use ($id): void {
+                        $query->where('id', $id)
+                            ->orWhere(function (Builder $adminQuery): void {
+                                $adminQuery->where('role', UserRole::Admin)
+                                    ->where('is_active', true);
+                            });
+                    })
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $lockedUser = $lockedUsers->firstWhere('id', $id);
+                if (! $lockedUser) {
+                    abort(404);
+                }
 
                 $nextRole = isset($validated['role'])
                     ? UserRole::from($validated['role'])
@@ -135,11 +152,10 @@ class UserController extends Controller
                     : $lockedUser->isActive();
 
                 if ($lockedUser->isAdmin() && $lockedUser->isActive() && ($nextRole !== UserRole::Admin || ! $nextIsActive)) {
-                    $otherActiveAdmins = User::query()
+                    $otherActiveAdmins = $lockedUsers
                         ->where('role', UserRole::Admin)
                         ->where('is_active', true)
                         ->where('id', '!=', $lockedUser->id)
-                        ->lockForUpdate()
                         ->count();
 
                     if ($otherActiveAdmins === 0) {
@@ -158,12 +174,15 @@ class UserController extends Controller
                 }
 
                 $wasActive = $lockedUser->isActive();
+                if ($passwordChanged) {
+                    $lockedUser->setRememberToken(Str::random(60));
+                }
                 $lockedUser->update($attributes);
 
-                if ($wasActive && ! $nextIsActive) {
+                if ($passwordChanged || ($wasActive && ! $nextIsActive)) {
                     $lockedUser->tokens()->delete();
                 }
-            });
+            }, 3);
         } catch (QueryException $exception) {
             $this->rethrowUnlessEmailUniqueViolation($exception);
         }

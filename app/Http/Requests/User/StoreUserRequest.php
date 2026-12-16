@@ -3,14 +3,16 @@
 namespace App\Http\Requests\User;
 
 use App\Enums\UserRole;
+use App\Http\Requests\User\Concerns\HasUserPasswordRules;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class StoreUserRequest extends FormRequest
 {
+    use HasUserPasswordRules;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -49,7 +51,7 @@ class StoreUserRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email'),
             ],
-            'password' => ['required', 'string', Password::min(8)],
+            'password' => $this->passwordRules(required: true),
             'role' => ['required', Rule::enum(UserRole::class)],
             'is_active' => ['sometimes', 'boolean'],
         ];
