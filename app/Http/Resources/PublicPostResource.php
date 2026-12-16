@@ -5,7 +5,6 @@ namespace App\Http\Resources;
 use App\Models\Post;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * @mixin Post
@@ -42,7 +41,7 @@ class PublicPostResource extends JsonResource
             'cover_media' => $this->whenLoaded('coverMedia', function () {
                 return $this->coverMedia ? [
                     'id' => $this->coverMedia->id,
-                    'url' => Storage::disk($this->coverMedia->disk)->url($this->coverMedia->path),
+                    'url' => $this->coverMedia->publicUrl(),
                     'original_name' => $this->coverMedia->original_name,
                     'mime_type' => $this->coverMedia->mime_type,
                     'size' => $this->coverMedia->size,

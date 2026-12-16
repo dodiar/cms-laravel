@@ -34,6 +34,12 @@ Fondasi proyek CMS berbasis Laravel 12.
    php artisan key:generate
    ```
 
+5. **Buat symbolic link storage publik** (agar berkas media pada disk `public` dapat diakses melalui `/storage/...`)
+   ```bash
+   php artisan storage:link
+   ```
+   Pastikan `APP_URL` pada `.env` sesuai dengan URL server Anda (default lokal `http://127.0.0.1:8000` untuk `php artisan serve`). Jika menggunakan `MEDIA_DISK=local` (privat), URL media otomatis diarahkan melalui endpoint penyajian `/api/v1/media/{id}/file`.
+
 ## Konfigurasi Database
 
 1. Pastikan layanan MySQL lokal sudah berjalan.

@@ -10,6 +10,9 @@ use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class PublicContentApiTest extends TestCase
@@ -223,5 +226,74 @@ class PublicContentApiTest extends TestCase
             ->assertJsonPath('data.category.slug', 'panduan')
             ->assertJsonPath('data.cover_media.id', $coverMedia->id)
             ->assertJsonPath('data.tags.0.slug', 'tutorial');
+    }
+
+    public function test_uploaded_cover_media_url_is_accessible_after_publish_on_private_and_public_disks(): void
+    {
+        $pngBinary = base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+        );
+
+        Storage::fake('local');
+        config(['filesystems.media_disk' => 'local']);
+
+        $editor = User::factory()->editor()->create();
+        Sanctum::actingAs($editor);
+
+        $upload = $this->post('/api/v1/admin/media', [
+            'file' => UploadedFile::fake()->createWithContent('cover-private.png', $pngBinary),
+        ])->assertCreated();
+
+        $mediaId = $upload->json('data.id');
+
+        $postResponse = $this->postJson('/api/v1/admin/posts', [
+            'title' => 'Artikel dengan Cover Privat',
+            'slug' => 'artikel-cover-privat',
+            'body' => '<p>Isi artikel</p>',
+            'cover_media_id' => $mediaId,
+        ])->assertCreated();
+
+        $postId = $postResponse->json('data.id');
+        $this->postJson("/api/v1/admin/posts/{$postId}/publish")->assertOk();
+
+        $detail = $this->getJson('/api/v1/posts/artikel-cover-privat')->assertOk();
+        $coverUrl = $detail->json('data.cover_media.url');
+
+        $this->assertNotEmpty($coverUrl);
+
+        $fileResponse = $this->get($coverUrl);
+        $fileResponse->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame($pngBinary, $fileResponse->streamedContent());
+
+        $this->deleteJson("/api/v1/admin/media/{$mediaId}")->assertNoContent();
+        $this->get($coverUrl)->assertNotFound();
+
+        Storage::fake('public', ['url' => 'http://127.0.0.1:8000/storage']);
+        config(['filesystems.media_disk' => 'public']);
+
+        $publicUpload = $this->post('/api/v1/admin/media', [
+            'file' => UploadedFile::fake()->createWithContent('cover-public.png', $pngBinary),
+        ])->assertCreated();
+
+        $publicMediaId = $publicUpload->json('data.id');
+        $publicMediaPath = $publicUpload->json('data.path');
+
+        $publicPost = $this->postJson('/api/v1/admin/posts', [
+            'title' => 'Artikel dengan Cover Publik',
+            'slug' => 'artikel-cover-publik',
+            'body' => '<p>Isi artikel publik</p>',
+            'cover_media_id' => $publicMediaId,
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/admin/posts/'.$publicPost->json('data.id').'/publish')->assertOk();
+
+        $publicDetail = $this->getJson('/api/v1/posts/artikel-cover-publik')->assertOk();
+        $this->assertSame(
+            'http://127.0.0.1:8000/storage/'.$publicMediaPath,
+            $publicDetail->json('data.cover_media.url')
+        );
+        Storage::disk('public')->assertExists($publicMediaPath);
     }
 }

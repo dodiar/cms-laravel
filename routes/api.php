@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Api\V1\Admin\TagController as AdminTagController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\PageController;
 use App\Http\Controllers\Api\V1\PostController;
 use App\Http\Controllers\Api\V1\TagController;
@@ -22,6 +23,9 @@ Route::get('/posts/{slug}', [PostController::class, 'show'])
     ->name('api.v1.posts.show');
 Route::get('/pages/{slug}', [PageController::class, 'show'])
     ->name('api.v1.pages.show');
+Route::get('/media/{id}/file', [MediaController::class, 'show'])
+    ->whereNumber('id')
+    ->name('api.v1.media.file');
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
