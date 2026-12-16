@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -43,12 +44,36 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $token = $user->createToken($credentials['device_name'])->plainTextToken;
+        $result = DB::transaction(function () use ($user, $credentials): array {
+            $lockedUser = User::lockForUpdate()->find($user->id);
+
+            if (! $lockedUser || ! Hash::check($credentials['password'], $lockedUser->password)) {
+                return ['status' => 401, 'message' => 'Kredensial tidak valid.'];
+            }
+
+            if (! $lockedUser->isActive()) {
+                return ['status' => 403, 'message' => 'Akun pengguna tidak aktif.'];
+            }
+
+            $token = $lockedUser->createToken($credentials['device_name'])->plainTextToken;
+
+            return [
+                'status' => 200,
+                'token' => $token,
+                'user' => $lockedUser,
+            ];
+        });
+
+        if ($result['status'] !== 200) {
+            return response()->json([
+                'message' => $result['message'],
+            ], $result['status']);
+        }
 
         return response()->json([
-            'token' => $token,
+            'token' => $result['token'],
             'token_type' => 'Bearer',
-            'user' => UserResource::make($user),
+            'user' => UserResource::make($result['user']),
         ]);
     }
 
