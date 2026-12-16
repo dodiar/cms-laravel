@@ -8,6 +8,7 @@ use App\Http\Requests\Post\StorePostRequest;
 use App\Http\Requests\Post\UpdatePostRequest;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
+use App\Services\ContentPublicationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -139,11 +140,20 @@ class PostController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($post, $attributes, $validated): void {
-                $post->update($attributes);
+            DB::transaction(function () use ($id, $attributes, $validated): void {
+                $lockedPost = Post::lockForUpdate()->findOrFail($id);
+
+                $body = $attributes['body'] ?? null;
+                if ($lockedPost->status === ContentStatus::Published && (! is_string($body) || trim($body) === '')) {
+                    throw ValidationException::withMessages([
+                        'body' => ['Isi artikel wajib diisi untuk artikel yang sudah dipublikasikan.'],
+                    ]);
+                }
+
+                $lockedPost->update($attributes);
 
                 if (array_key_exists('tag_ids', $validated)) {
-                    $post->tags()->sync($validated['tag_ids'] ?? []);
+                    $lockedPost->tags()->sync($validated['tag_ids'] ?? []);
                 }
             });
         } catch (QueryException $exception) {
@@ -181,6 +191,38 @@ class PostController extends Controller
         Gate::authorize('restore', $post);
 
         $post->restore();
+
+        return PostResource::make($post->fresh(['author', 'category', 'coverMedia', 'tags']));
+    }
+
+    /**
+     * Publish an active post.
+     */
+    public function publish(int $id, ContentPublicationService $publicationService): PostResource
+    {
+        Gate::authorize('viewAny', Post::class);
+
+        $post = Post::findOrFail($id);
+
+        Gate::authorize('publish', $post);
+
+        $publicationService->publish($post);
+
+        return PostResource::make($post->fresh(['author', 'category', 'coverMedia', 'tags']));
+    }
+
+    /**
+     * Unpublish an active post back to draft.
+     */
+    public function unpublish(int $id, ContentPublicationService $publicationService): PostResource
+    {
+        Gate::authorize('viewAny', Post::class);
+
+        $post = Post::findOrFail($id);
+
+        Gate::authorize('publish', $post);
+
+        $publicationService->unpublish($post);
 
         return PostResource::make($post->fresh(['author', 'category', 'coverMedia', 'tags']));
     }

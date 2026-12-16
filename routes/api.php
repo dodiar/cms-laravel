@@ -92,6 +92,12 @@ Route::prefix('admin')
         Route::post('/posts/{id}/restore', [AdminPostController::class, 'restore'])
             ->whereNumber('id')
             ->name('api.v1.admin.posts.restore');
+        Route::post('/posts/{id}/publish', [AdminPostController::class, 'publish'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.posts.publish');
+        Route::post('/posts/{id}/unpublish', [AdminPostController::class, 'unpublish'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.posts.unpublish');
 
         Route::get('/pages', [AdminPageController::class, 'index'])
             ->name('api.v1.admin.pages.index');
@@ -109,4 +115,10 @@ Route::prefix('admin')
         Route::post('/pages/{id}/restore', [AdminPageController::class, 'restore'])
             ->whereNumber('id')
             ->name('api.v1.admin.pages.restore');
+        Route::post('/pages/{id}/publish', [AdminPageController::class, 'publish'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.pages.publish');
+        Route::post('/pages/{id}/unpublish', [AdminPageController::class, 'unpublish'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.pages.unpublish');
     });
