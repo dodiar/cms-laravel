@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContentStatus;
 use App\Models\Concerns\HasOwnerVisibilityScope;
+use App\Models\Concerns\HasPublishedScope;
 use Database\Factories\PageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Page extends Model
 {
     /** @use HasFactory<PageFactory> */
-    use HasFactory, HasOwnerVisibilityScope, SoftDeletes;
+    use HasFactory, HasOwnerVisibilityScope, HasPublishedScope, SoftDeletes;
 
     /**
      * The attributes that are mass assignable.
