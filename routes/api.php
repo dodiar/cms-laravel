@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Api\V1\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Api\V1\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Api\V1\Admin\TagController as AdminTagController;
+use App\Http\Controllers\Api\V1\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\MediaController;
@@ -133,4 +134,15 @@ Route::prefix('admin')
         Route::post('/pages/{id}/unpublish', [AdminPageController::class, 'unpublish'])
             ->whereNumber('id')
             ->name('api.v1.admin.pages.unpublish');
+
+        Route::get('/users', [AdminUserController::class, 'index'])
+            ->name('api.v1.admin.users.index');
+        Route::post('/users', [AdminUserController::class, 'store'])
+            ->name('api.v1.admin.users.store');
+        Route::get('/users/{id}', [AdminUserController::class, 'show'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.users.show');
+        Route::put('/users/{id}', [AdminUserController::class, 'update'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.users.update');
     });
