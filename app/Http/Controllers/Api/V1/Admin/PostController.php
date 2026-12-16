@@ -140,11 +140,20 @@ class PostController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($post, $attributes, $validated): void {
-                $post->update($attributes);
+            DB::transaction(function () use ($id, $attributes, $validated): void {
+                $lockedPost = Post::lockForUpdate()->findOrFail($id);
+
+                $body = $attributes['body'] ?? null;
+                if ($lockedPost->status === ContentStatus::Published && (! is_string($body) || trim($body) === '')) {
+                    throw ValidationException::withMessages([
+                        'body' => ['Isi artikel wajib diisi untuk artikel yang sudah dipublikasikan.'],
+                    ]);
+                }
+
+                $lockedPost->update($attributes);
 
                 if (array_key_exists('tag_ids', $validated)) {
-                    $post->tags()->sync($validated['tag_ids'] ?? []);
+                    $lockedPost->tags()->sync($validated['tag_ids'] ?? []);
                 }
             });
         } catch (QueryException $exception) {

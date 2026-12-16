@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\ContentPublicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -107,7 +108,20 @@ class PublishUnpublishApiTest extends TestCase
             $firstPagePublish = $this->postJson("/api/v1/admin/pages/{$page->id}/publish");
             $firstPagePublish->assertOk()
                 ->assertJsonPath('data.status', 'published');
-            $this->assertNotNull($firstPagePublish->json('data.published_at'));
+            $firstPagePublishedAt = $firstPagePublish->json('data.published_at');
+            $this->assertNotNull($firstPagePublishedAt);
+
+            Carbon::setTestNow('2026-12-16 11:00:00');
+
+            $secondPostPublish = $this->postJson("/api/v1/admin/posts/{$post->id}/publish");
+            $secondPostPublish->assertOk()
+                ->assertJsonPath('data.status', 'published')
+                ->assertJsonPath('data.published_at', $firstPostPublishedAt);
+
+            $secondPagePublish = $this->postJson("/api/v1/admin/pages/{$page->id}/publish");
+            $secondPagePublish->assertOk()
+                ->assertJsonPath('data.status', 'published')
+                ->assertJsonPath('data.published_at', $firstPagePublishedAt);
 
             $this->postJson("/api/v1/admin/posts/{$post->id}/unpublish")
                 ->assertOk()
@@ -198,5 +212,68 @@ class PublishUnpublishApiTest extends TestCase
         $this->expectException(ValidationException::class);
 
         app(ContentPublicationService::class)->publish($trashedPost);
+    }
+
+    public function test_concurrent_publish_prevents_draft_update_from_clearing_body(): void
+    {
+        $editor = User::factory()->editor()->create();
+        Sanctum::actingAs($editor);
+
+        $post = Post::factory()->draft()->for($editor, 'author')->create([
+            'cover_media_id' => null,
+            'body' => '<p>Isi awal post</p>',
+        ]);
+
+        $page = Page::factory()->draft()->for($editor, 'author')->create([
+            'body' => '<p>Isi awal page</p>',
+        ]);
+
+        $publishedPostDuringUpdate = false;
+        $publishedPageDuringUpdate = false;
+
+        Gate::after(function ($user, string $ability, ?bool $result, array $arguments) use (
+            $post,
+            $page,
+            &$publishedPostDuringUpdate,
+            &$publishedPageDuringUpdate
+        ): void {
+            if ($ability !== 'update' || $result !== true) {
+                return;
+            }
+
+            $target = $arguments[0] ?? null;
+
+            if ($target instanceof Post && $target->is($post) && ! $publishedPostDuringUpdate) {
+                $publishedPostDuringUpdate = true;
+                app(ContentPublicationService::class)->publish($post);
+            }
+
+            if ($target instanceof Page && $target->is($page) && ! $publishedPageDuringUpdate) {
+                $publishedPageDuringUpdate = true;
+                app(ContentPublicationService::class)->publish($page);
+            }
+        });
+
+        $this->putJson("/api/v1/admin/posts/{$post->id}", [
+            'title' => 'Update Bersamaan Post',
+            'slug' => 'update-bersamaan-post',
+            'body' => null,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['body']);
+
+        $this->assertSame(ContentStatus::Published, $post->fresh()->status);
+        $this->assertSame('<p>Isi awal post</p>', $post->fresh()->body);
+
+        $this->putJson("/api/v1/admin/pages/{$page->id}", [
+            'title' => 'Update Bersamaan Page',
+            'slug' => 'update-bersamaan-page',
+            'body' => null,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['body']);
+
+        $this->assertSame(ContentStatus::Published, $page->fresh()->status);
+        $this->assertSame('<p>Isi awal page</p>', $page->fresh()->body);
     }
 }

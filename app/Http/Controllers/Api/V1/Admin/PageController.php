@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -121,7 +122,18 @@ class PageController extends Controller
         ]);
 
         try {
-            $page->update($attributes);
+            DB::transaction(function () use ($id, $attributes): void {
+                $lockedPage = Page::lockForUpdate()->findOrFail($id);
+
+                $body = $attributes['body'] ?? null;
+                if ($lockedPage->status === ContentStatus::Published && (! is_string($body) || trim($body) === '')) {
+                    throw ValidationException::withMessages([
+                        'body' => ['Isi halaman wajib diisi untuk halaman yang sudah dipublikasikan.'],
+                    ]);
+                }
+
+                $lockedPage->update($attributes);
+            });
         } catch (QueryException $exception) {
             $this->rethrowUnlessSlugUniqueViolation($exception);
         }

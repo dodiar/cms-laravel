@@ -5,12 +5,13 @@ namespace App\Services;
 use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\Post;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ContentPublicationService
 {
     /**
-     * Publish an active post or page after ensuring it has non-empty body content.
+     * Publish an active post or page after locking and ensuring non-empty body content.
      *
      * @template TContent of Post|Page
      *
@@ -19,28 +20,39 @@ class ContentPublicationService
      */
     public function publish(Post|Page $content): Post|Page
     {
-        if ($content->trashed()) {
-            throw ValidationException::withMessages([
-                'status' => ['Konten yang berada di trash tidak dapat dipublikasikan.'],
-            ]);
-        }
+        return DB::transaction(function () use ($content): Post|Page {
+            /** @var TContent $locked */
+            $locked = $content::withTrashed()
+                ->lockForUpdate()
+                ->findOrFail($content->getKey());
 
-        if (! is_string($content->body) || trim($content->body) === '') {
-            throw ValidationException::withMessages([
-                'body' => ['Isi konten wajib diisi sebelum dipublikasikan.'],
-            ]);
-        }
+            if ($locked->trashed()) {
+                throw ValidationException::withMessages([
+                    'status' => ['Konten yang berada di trash tidak dapat dipublikasikan.'],
+                ]);
+            }
 
-        $content->forceFill([
-            'status' => ContentStatus::Published,
-            'published_at' => now(),
-        ])->save();
+            if ($locked->status === ContentStatus::Published && $locked->published_at !== null) {
+                return $locked;
+            }
 
-        return $content->refresh();
+            if (! is_string($locked->body) || trim($locked->body) === '') {
+                throw ValidationException::withMessages([
+                    'body' => ['Isi konten wajib diisi sebelum dipublikasikan.'],
+                ]);
+            }
+
+            $locked->forceFill([
+                'status' => ContentStatus::Published,
+                'published_at' => now(),
+            ])->save();
+
+            return $locked->refresh();
+        });
     }
 
     /**
-     * Revert an active post or page back to draft status.
+     * Revert an active post or page back to draft status inside a locked transaction.
      *
      * @template TContent of Post|Page
      *
@@ -49,11 +61,18 @@ class ContentPublicationService
      */
     public function unpublish(Post|Page $content): Post|Page
     {
-        $content->forceFill([
-            'status' => ContentStatus::Draft,
-            'published_at' => null,
-        ])->save();
+        return DB::transaction(function () use ($content): Post|Page {
+            /** @var TContent $locked */
+            $locked = $content::withTrashed()
+                ->lockForUpdate()
+                ->findOrFail($content->getKey());
 
-        return $content->refresh();
+            $locked->forceFill([
+                'status' => ContentStatus::Draft,
+                'published_at' => null,
+            ])->save();
+
+            return $locked->refresh();
+        });
     }
 }
