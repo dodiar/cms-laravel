@@ -8,6 +8,7 @@ use App\Http\Requests\Page\StorePageRequest;
 use App\Http\Requests\Page\UpdatePageRequest;
 use App\Http\Resources\PageResource;
 use App\Models\Page;
+use App\Services\ContentPublicationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -156,6 +157,38 @@ class PageController extends Controller
         Gate::authorize('restore', $page);
 
         $page->restore();
+
+        return PageResource::make($page->fresh('author'));
+    }
+
+    /**
+     * Publish an active page.
+     */
+    public function publish(int $id, ContentPublicationService $publicationService): PageResource
+    {
+        Gate::authorize('viewAny', Page::class);
+
+        $page = Page::findOrFail($id);
+
+        Gate::authorize('publish', $page);
+
+        $publicationService->publish($page);
+
+        return PageResource::make($page->fresh('author'));
+    }
+
+    /**
+     * Unpublish an active page back to draft.
+     */
+    public function unpublish(int $id, ContentPublicationService $publicationService): PageResource
+    {
+        Gate::authorize('viewAny', Page::class);
+
+        $page = Page::findOrFail($id);
+
+        Gate::authorize('publish', $page);
+
+        $publicationService->unpublish($page);
 
         return PageResource::make($page->fresh('author'));
     }
