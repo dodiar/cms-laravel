@@ -24,11 +24,17 @@ class CategoryController extends Controller
     {
         Gate::authorize('viewAny', Category::class);
 
+        $perPage = min(max($request->integer('per_page', 15), 1), 100);
+
         $query = $request->boolean('trash')
             ? Category::onlyTrashed()
             : Category::query();
 
-        $categories = $query->orderBy('name')->paginate(15);
+        $categories = $query
+            ->orderBy('name')
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
         return CategoryResource::collection($categories);
     }

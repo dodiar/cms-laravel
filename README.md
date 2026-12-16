@@ -202,3 +202,13 @@ curl -X POST http://127.0.0.1:8000/api/v1/auth/logout \
    $pages = Page::query()->visibleTo($request->user())->latest()->paginate();
    $media = Media::query()->visibleTo($request->user())->latest()->paginate();
    ```
+
+## Spesifikasi OpenAPI MVP
+
+Seluruh endpoint MVP `/api/v1` (autentikasi, publik, dan admin) didokumentasikan pada [`docs/openapi.yaml`](docs/openapi.yaml) dalam format OpenAPI 3.0.3 yang dapat langsung diimpor ke Postman, Swagger UI, atau Insomnia.
+
+Untuk memeriksa daftar rute API aktif langsung dari aplikasi:
+
+```bash
+php artisan route:list --path=api/v1
+```

@@ -19,7 +19,9 @@ class CategoryController extends Controller
 
         $categories = Category::query()
             ->orderBy('name')
-            ->paginate($perPage);
+            ->orderBy('id')
+            ->paginate($perPage)
+            ->withQueryString();
 
         return CategoryResource::collection($categories);
     }
