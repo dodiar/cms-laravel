@@ -103,12 +103,12 @@ class DashboardTest extends TestCase
         $response->assertViewHas('hasAnyContent', true);
 
         $response->assertSeeText('Ringkasan Artikel');
+        $response->assertSeeText('Kelola Artikel');
         $response->assertSeeText('Ringkasan Halaman');
         $response->assertSeeText('Ringkasan Media');
         $response->assertSeeText('Ringkasan Kategori');
         $response->assertSeeText('Ringkasan Tag');
         $response->assertSeeText('Ringkasan Pengguna');
-        $response->assertDontSeeText('Kelola Artikel');
         $response->assertDontSeeText('Kelola Halaman');
         $response->assertDontSeeText('Kelola Media');
         $response->assertDontSeeText('Kelola Kategori');

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\PostController;
@@ -38,6 +39,33 @@ Route::prefix('admin')->group(function () {
         Route::middleware('active')->group(function () {
             Route::get('/', [AdminDashboardController::class, 'index'])
                 ->name('admin.dashboard');
+
+            Route::prefix('posts')->name('admin.posts.')->group(function () {
+                Route::get('/', [AdminPostController::class, 'index'])
+                    ->name('index');
+                Route::get('/create', [AdminPostController::class, 'create'])
+                    ->name('create');
+                Route::post('/', [AdminPostController::class, 'store'])
+                    ->name('store');
+                Route::get('/{id}/edit', [AdminPostController::class, 'edit'])
+                    ->whereNumber('id')
+                    ->name('edit');
+                Route::put('/{id}', [AdminPostController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('update');
+                Route::delete('/{id}', [AdminPostController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('destroy');
+                Route::post('/{id}/publish', [AdminPostController::class, 'publish'])
+                    ->whereNumber('id')
+                    ->name('publish');
+                Route::post('/{id}/unpublish', [AdminPostController::class, 'unpublish'])
+                    ->whereNumber('id')
+                    ->name('unpublish');
+                Route::post('/{id}/restore', [AdminPostController::class, 'restore'])
+                    ->whereNumber('id')
+                    ->name('restore');
+            });
         });
     });
 });

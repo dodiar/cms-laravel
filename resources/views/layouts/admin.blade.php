@@ -37,7 +37,7 @@
 
                     @can('viewAny', App\Models\Post::class)
                         <li>
-                            <a href="{{ route('admin.dashboard') }}#artikel" class="admin-nav-link">
+                            <a href="{{ route('admin.posts.index') }}" class="admin-nav-link {{ request()->routeIs('admin.posts.*') ? 'is-active' : '' }}">
                                 Artikel
                             </a>
                         </li>
