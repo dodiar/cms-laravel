@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Storage;
 
 class Media extends Model
 {
@@ -73,17 +72,18 @@ class Media extends Model
     }
 
     /**
-     * Resolve an accessible URL for the media item based on its storage disk.
+     * Resolve the controlled public URL for media attached to published content.
      */
     public function publicUrl(): string
     {
-        $visibility = config("filesystems.disks.{$this->disk}.visibility");
-        $driver = config("filesystems.disks.{$this->disk}.driver");
-
-        if ($visibility === 'public' || $driver === 's3') {
-            return Storage::disk($this->disk)->url($this->path);
-        }
-
         return route('api.v1.media.file', ['id' => $this->id]);
+    }
+
+    /**
+     * Resolve the authenticated admin preview URL for this media item.
+     */
+    public function adminFileUrl(): string
+    {
+        return route('api.v1.admin.media.file', ['id' => $this->id]);
     }
 }

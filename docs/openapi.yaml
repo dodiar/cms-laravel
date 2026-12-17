@@ -1,0 +1,1704 @@
+openapi: 3.0.3
+info:
+  title: CMS Laravel API v1 (MVP)
+  version: 1.0.0
+  description: >
+    Dokumentasi OpenAPI 3.0.3 untuk seluruh endpoint MVP CMS Laravel (`/api/v1`).
+    Endpoint admin dan profil menggunakan Laravel Sanctum Bearer Token (`Authorization: Bearer <token>`)
+    serta pemeriksaan akun aktif (`is_active = true`) dan otorisasi berbasis role (`admin`, `editor`, `author`)
+    dan kepemilikan objek. Media disimpan pada disk privat `local` secara default: akses file publik
+    (`GET /media/{id}/file`) hanya diizinkan untuk media aktif yang terhubung ke artikel `published`,
+    sedangkan pratinjau admin (`GET /admin/media/{id}/file`) memerlukan autentikasi dan `MediaPolicy::view`.
+    Jangan pernah menyertakan kredensial atau token nyata di dokumentasi ini.
+
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Server pengembangan lokal (`php artisan serve`)
+
+tags:
+  - name: Auth
+    description: Autentikasi token Sanctum (login, profil, logout)
+  - name: Public
+    description: Endpoint baca publik tanpa token
+  - name: Admin Categories
+    description: Pengelolaan kategori (Admin & Editor)
+  - name: Admin Tags
+    description: Pengelolaan tag (Admin & Editor)
+  - name: Admin Media
+    description: Upload, pratinjau, daftar, trash, dan restore media
+  - name: Admin Posts
+    description: CRUD, trash, restore, publish, dan unpublish artikel
+  - name: Admin Pages
+    description: CRUD, trash, restore, publish, dan unpublish halaman statis
+  - name: Admin Users
+    description: Pengelolaan akun pengguna khusus Admin (tanpa delete user pada MVP)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: SanctumToken
+      description: >
+        Peroleh token dari `POST /auth/login`, lalu kirim pada header
+        `Authorization: Bearer <token>`.
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    SlugParam:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        example: artikel-pertama
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPageAdminParam:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 15
+    PerPagePublicPostParam:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 15
+    TrashParam:
+      name: trash
+      in: query
+      description: Set `1` atau `true` untuk menampilkan item yang berada di trash.
+      schema:
+        type: boolean
+        default: false
+    SearchParam:
+      name: search
+      in: query
+      schema:
+        type: string
+    StatusParam:
+      name: status
+      in: query
+      schema:
+        type: string
+        enum: [draft, published]
+
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Unauthenticated.
+    ValidationErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: The given data was invalid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    PaginationLinks:
+      type: object
+      properties:
+        first:
+          type: string
+          nullable: true
+          example: http://127.0.0.1:8000/api/v1/posts?page=1
+        last:
+          type: string
+          nullable: true
+          example: http://127.0.0.1:8000/api/v1/posts?page=2
+        prev:
+          type: string
+          nullable: true
+        next:
+          type: string
+          nullable: true
+          example: http://127.0.0.1:8000/api/v1/posts?page=2
+    PaginationMeta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        from:
+          type: integer
+          nullable: true
+          example: 1
+        last_page:
+          type: integer
+          example: 2
+        path:
+          type: string
+          example: http://127.0.0.1:8000/api/v1/posts
+        per_page:
+          type: integer
+          example: 15
+        to:
+          type: integer
+          nullable: true
+          example: 15
+        total:
+          type: integer
+          example: 20
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Demo Admin
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        role:
+          type: string
+          enum: [admin, editor, author]
+          example: admin
+        is_active:
+          type: boolean
+          example: true
+    PublicAuthor:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 2
+        name:
+          type: string
+          example: Demo Author
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Teknologi
+        slug:
+          type: string
+          example: teknologi
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    Tag:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Laravel
+        slug:
+          type: string
+          example: laravel
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    Media:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 10
+        uploaded_by:
+          type: integer
+          example: 2
+        disk:
+          type: string
+          example: local
+        path:
+          type: string
+          example: media/2026/12/550e8400-e29b-41d4-a716-446655440000.png
+        url:
+          type: string
+          format: uri
+          example: http://127.0.0.1:8000/api/v1/admin/media/10/file
+        original_name:
+          type: string
+          example: cover.png
+        mime_type:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+          example: image/png
+        size:
+          type: integer
+          example: 48210
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+    Post:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 5
+        author_id:
+          type: integer
+          example: 2
+        category_id:
+          type: integer
+          nullable: true
+          example: 1
+        cover_media_id:
+          type: integer
+          nullable: true
+          example: 10
+        title:
+          type: string
+          example: Panduan CMS Laravel
+        slug:
+          type: string
+          example: panduan-cms-laravel
+        excerpt:
+          type: string
+          nullable: true
+          example: Ringkasan singkat artikel
+        body:
+          type: string
+          nullable: true
+          example: Isi lengkap artikel.
+        status:
+          type: string
+          enum: [draft, published]
+          example: draft
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        author:
+          $ref: '#/components/schemas/User'
+        category:
+          allOf:
+            - $ref: '#/components/schemas/Category'
+          nullable: true
+        cover_media:
+          allOf:
+            - $ref: '#/components/schemas/Media'
+          nullable: true
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+    PublicPost:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 5
+        title:
+          type: string
+          example: Panduan CMS Laravel
+        slug:
+          type: string
+          example: panduan-cms-laravel
+        excerpt:
+          type: string
+          nullable: true
+        body:
+          type: string
+          nullable: true
+        published_at:
+          type: string
+          format: date-time
+        author:
+          $ref: '#/components/schemas/PublicAuthor'
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            slug:
+              type: string
+        cover_media:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: integer
+            url:
+              type: string
+              format: uri
+              example: http://127.0.0.1:8000/api/v1/media/10/file
+            original_name:
+              type: string
+            mime_type:
+              type: string
+            size:
+              type: integer
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              slug:
+                type: string
+    Page:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 3
+        author_id:
+          type: integer
+          example: 2
+        title:
+          type: string
+          example: Tentang Kami
+        slug:
+          type: string
+          example: tentang-kami
+        body:
+          type: string
+          nullable: true
+          example: Halaman statis profil.
+        status:
+          type: string
+          enum: [draft, published]
+          example: draft
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        author:
+          $ref: '#/components/schemas/User'
+    PublicPage:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 3
+        title:
+          type: string
+          example: Tentang Kami
+        slug:
+          type: string
+          example: tentang-kami
+        body:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+        author:
+          $ref: '#/components/schemas/PublicAuthor'
+
+  responses:
+    CategoryItemResponse:
+      description: Respons detail/hasil mutasi kategori.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Category'
+    CategoryListResponse:
+      description: Daftar kategori terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    TagItemResponse:
+      description: Respons detail/hasil mutasi tag.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Tag'
+    TagListResponse:
+      description: Daftar tag terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    MediaItemResponse:
+      description: Respons metadata media.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Media'
+    MediaListResponse:
+      description: Daftar metadata media terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Media'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    MediaBinaryResponse:
+      description: 'Konten biner gambar aktif (JPEG, PNG, atau WebP) dengan header `X-Content-Type-Options: nosniff`.'
+      content:
+        image/jpeg:
+          schema:
+            type: string
+            format: binary
+        image/png:
+          schema:
+            type: string
+            format: binary
+        image/webp:
+          schema:
+            type: string
+            format: binary
+    PostItemResponse:
+      description: Respons detail/hasil mutasi artikel.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Post'
+    PostListResponse:
+      description: Daftar artikel terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Post'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    PageItemResponse:
+      description: Respons detail/hasil mutasi halaman.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Page'
+    PageListResponse:
+      description: Daftar halaman terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Page'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    UserItemResponse:
+      description: Respons detail/hasil mutasi pengguna (tanpa password atau token).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/User'
+    UserListResponse:
+      description: Daftar pengguna terpaginasi (tanpa password atau token).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    Unauthorized:
+      description: Token tidak ada atau tidak valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Akses ditolak oleh Policy atau akun pengguna nonaktif.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource tidak ditemukan atau sedang berada di trash.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Kesalahan validasi input atau aturan bisnis.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+    TooManyRequests:
+      description: Batas percobaan request terlampaui (rate limit).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login dan terbitkan token Sanctum
+      description: Dibatasi 5 percobaan per menit per kombinasi email dan IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, device_name]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  example: <your-password>
+                device_name:
+                  type: string
+                  example: postman
+      responses:
+        '200':
+          description: Login berhasil.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    example: <sanctum-plain-text-token>
+                  token_type:
+                    type: string
+                    example: Bearer
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Ambil profil pengguna terautentikasi
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil pengguna aktif.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cabut token Sanctum saat ini
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Token berhasil dicabut (tanpa body).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /categories:
+    get:
+      tags: [Public]
+      summary: Daftar kategori aktif untuk publik
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryListResponse'
+
+  /tags:
+    get:
+      tags: [Public]
+      summary: Daftar tag aktif untuk publik
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/TagListResponse'
+
+  /posts:
+    get:
+      tags: [Public]
+      summary: Daftar artikel terbit untuk publik
+      parameters:
+        - $ref: '#/components/parameters/SearchParam'
+        - name: category
+          in: query
+          description: Filter berdasarkan slug kategori aktif.
+          schema:
+            type: string
+        - name: tag
+          in: query
+          description: Filter berdasarkan slug tag aktif.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPagePublicPostParam'
+      responses:
+        '200':
+          description: Daftar artikel terbit terbaru.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicPost'
+                  links:
+                    $ref: '#/components/schemas/PaginationLinks'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+
+  /posts/{slug}:
+    get:
+      tags: [Public]
+      summary: Detail artikel terbit berdasarkan slug
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Detail artikel terbit.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PublicPost'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pages/{slug}:
+    get:
+      tags: [Public]
+      summary: Detail halaman terbit berdasarkan slug
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Detail halaman terbit.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PublicPage'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /media/{id}/file:
+    get:
+      tags: [Public]
+      summary: Sajikan file media publik (hanya jika terhubung ke artikel published)
+      description: >
+        Hanya menyajikan media aktif yang terhubung sebagai `cover_media_id` pada minimal satu
+        artikel berstatus `published` (tidak di trash dan `published_at <= now()`).
+        Media yang belum terpakai, hanya terpasang di draft, atau berada di trash mengembalikan `404`.
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/MediaBinaryResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/categories:
+    get:
+      tags: [Admin Categories]
+      summary: Daftar kategori aktif atau trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TrashParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin Categories]
+      summary: Buat kategori baru
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name:
+                  type: string
+                  example: Teknologi
+                slug:
+                  type: string
+                  example: teknologi
+      responses:
+        '201':
+          $ref: '#/components/responses/CategoryItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/categories/{id}:
+    get:
+      tags: [Admin Categories]
+      summary: Detail kategori aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Admin Categories]
+      summary: Perbarui kategori aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name:
+                  type: string
+                slug:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Admin Categories]
+      summary: Soft delete kategori
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Kategori dipindahkan ke trash.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/categories/{id}/restore:
+    post:
+      tags: [Admin Categories]
+      summary: Pulihkan kategori dari trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/tags:
+    get:
+      tags: [Admin Tags]
+      summary: Daftar tag aktif atau trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TrashParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/TagListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin Tags]
+      summary: Buat tag baru
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name:
+                  type: string
+                  example: Laravel
+                slug:
+                  type: string
+                  example: laravel
+      responses:
+        '201':
+          $ref: '#/components/responses/TagItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/tags/{id}:
+    get:
+      tags: [Admin Tags]
+      summary: Detail tag aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/TagItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Admin Tags]
+      summary: Perbarui tag aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug]
+              properties:
+                name:
+                  type: string
+                slug:
+                  type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/TagItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Admin Tags]
+      summary: Soft delete tag
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Tag dipindahkan ke trash.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/tags/{id}/restore:
+    post:
+      tags: [Admin Tags]
+      summary: Pulihkan tag dari trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/TagItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/media:
+    get:
+      tags: [Admin Media]
+      summary: Daftar metadata media aktif atau trash sesuai kepemilikan
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TrashParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/MediaListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin Media]
+      summary: Upload gambar (JPEG, PNG, WebP maksimal 5 MB)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          $ref: '#/components/responses/MediaItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/media/{id}/file:
+    get:
+      tags: [Admin Media]
+      summary: Pratinjau file media aktif (terautentikasi & mengikuti MediaPolicy::view)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/MediaBinaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/media/{id}:
+    delete:
+      tags: [Admin Media]
+      summary: Soft delete media tanpa menghapus file fisik
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Media dipindahkan ke trash.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/media/{id}/restore:
+    post:
+      tags: [Admin Media]
+      summary: Pulihkan media dari trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/MediaItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/posts:
+    get:
+      tags: [Admin Posts]
+      summary: Daftar artikel sesuai kepemilikan dan filter
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/StatusParam'
+        - $ref: '#/components/parameters/TrashParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PostListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin Posts]
+      summary: Buat artikel draft baru
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, slug]
+              properties:
+                title:
+                  type: string
+                  example: Panduan CMS Laravel
+                slug:
+                  type: string
+                  example: panduan-cms-laravel
+                excerpt:
+                  type: string
+                  nullable: true
+                body:
+                  type: string
+                  nullable: true
+                category_id:
+                  type: integer
+                  nullable: true
+                cover_media_id:
+                  type: integer
+                  nullable: true
+                tag_ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '201':
+          $ref: '#/components/responses/PostItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/posts/{id}:
+    get:
+      tags: [Admin Posts]
+      summary: Detail artikel aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PostItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Admin Posts]
+      summary: Perbarui artikel aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, slug]
+              properties:
+                title:
+                  type: string
+                slug:
+                  type: string
+                excerpt:
+                  type: string
+                  nullable: true
+                body:
+                  type: string
+                  nullable: true
+                category_id:
+                  type: integer
+                  nullable: true
+                cover_media_id:
+                  type: integer
+                  nullable: true
+                tag_ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          $ref: '#/components/responses/PostItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Admin Posts]
+      summary: Soft delete artikel
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Artikel dipindahkan ke trash.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/posts/{id}/restore:
+    post:
+      tags: [Admin Posts]
+      summary: Pulihkan artikel dari trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PostItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/posts/{id}/publish:
+    post:
+      tags: [Admin Posts]
+      summary: Publikasikan artikel aktif yang memiliki body
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PostItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/posts/{id}/unpublish:
+    post:
+      tags: [Admin Posts]
+      summary: Kembalikan artikel ke status draft dan kosongkan `published_at`
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PostItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/pages:
+    get:
+      tags: [Admin Pages]
+      summary: Daftar halaman statis sesuai kepemilikan dan filter
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SearchParam'
+        - $ref: '#/components/parameters/StatusParam'
+        - $ref: '#/components/parameters/TrashParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PageListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin Pages]
+      summary: Buat halaman draft baru
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, slug]
+              properties:
+                title:
+                  type: string
+                  example: Tentang Kami
+                slug:
+                  type: string
+                  example: tentang-kami
+                body:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          $ref: '#/components/responses/PageItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/pages/{id}:
+    get:
+      tags: [Admin Pages]
+      summary: Detail halaman aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PageItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Admin Pages]
+      summary: Perbarui halaman aktif
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, slug]
+              properties:
+                title:
+                  type: string
+                slug:
+                  type: string
+                body:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          $ref: '#/components/responses/PageItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Admin Pages]
+      summary: Soft delete halaman
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '204':
+          description: Halaman dipindahkan ke trash.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/pages/{id}/restore:
+    post:
+      tags: [Admin Pages]
+      summary: Pulihkan halaman dari trash
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PageItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/pages/{id}/publish:
+    post:
+      tags: [Admin Pages]
+      summary: Publikasikan halaman aktif yang memiliki body
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PageItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/pages/{id}/unpublish:
+    post:
+      tags: [Admin Pages]
+      summary: Kembalikan halaman ke status draft dan kosongkan `published_at`
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/PageItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/users:
+    get:
+      tags: [Admin Users]
+      summary: Daftar pengguna (khusus Admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/SearchParam'
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [admin, editor, author]
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageAdminParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/UserListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Admin Users]
+      summary: Buat pengguna baru (khusus Admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, role]
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  description: Minimal 8 karakter dan maksimal 72 byte (batas bcrypt).
+                role:
+                  type: string
+                  enum: [admin, editor, author]
+                is_active:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          $ref: '#/components/responses/UserItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/users/{id}:
+    get:
+      tags: [Admin Users]
+      summary: Detail pengguna (khusus Admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/UserItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Admin Users]
+      summary: Perbarui pengguna, role, status aktif, atau reset password (khusus Admin)
+      description: >
+        Melindungi admin aktif terakhir agar tidak dinonaktifkan atau diturunkan rolenya.
+        Menonaktifkan akun atau mereset password langsung mencabut seluruh token Sanctum pengguna.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  nullable: true
+                  description: Opsional; minimal 8 karakter dan maksimal 72 byte.
+                role:
+                  type: string
+                  enum: [admin, editor, author]
+                is_active:
+                  type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/UserItemResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'

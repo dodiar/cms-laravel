@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class MediaController extends Controller
@@ -51,7 +52,7 @@ class MediaController extends Controller
         $file = $request->file('file');
         $mimeType = $this->detectAllowedMime($file);
         $extension = StoreMediaRequest::MIME_TO_EXTENSION[$mimeType];
-        $disk = (string) config('filesystems.media_disk', 'public');
+        $disk = (string) config('filesystems.media_disk', 'local');
         $directory = 'media/'.now()->format('Y/m');
         $filename = Str::uuid()->toString().'.'.$extension;
         $path = $file->storeAs($directory, $filename, $disk);
@@ -78,6 +79,31 @@ class MediaController extends Controller
         return MediaResource::make($media)
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * Stream an active media file for authenticated admin/editor/owner preview.
+     */
+    public function file(int $id): StreamedResponse
+    {
+        Gate::authorize('viewAny', Media::class);
+
+        $media = Media::findOrFail($id);
+
+        Gate::authorize('view', $media);
+
+        if (! Storage::disk($media->disk)->exists($media->path)) {
+            abort(404);
+        }
+
+        return Storage::disk($media->disk)->response(
+            $media->path,
+            $media->original_name,
+            [
+                'Content-Type' => $media->mime_type,
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 
     /**

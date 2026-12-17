@@ -23,7 +23,7 @@ class MediaResource extends JsonResource
             'uploaded_by' => $this->uploaded_by,
             'disk' => $this->disk,
             'path' => $this->path,
-            'url' => $this->publicUrl(),
+            'url' => $this->adminFileUrl(),
             'original_name' => $this->original_name,
             'mime_type' => $this->mime_type,
             'size' => $this->size,

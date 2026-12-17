@@ -82,6 +82,9 @@ Route::prefix('admin')
             ->name('api.v1.admin.media.index');
         Route::post('/media', [AdminMediaController::class, 'store'])
             ->name('api.v1.admin.media.store');
+        Route::get('/media/{id}/file', [AdminMediaController::class, 'file'])
+            ->whereNumber('id')
+            ->name('api.v1.admin.media.file');
         Route::delete('/media/{id}', [AdminMediaController::class, 'destroy'])
             ->whereNumber('id')
             ->name('api.v1.admin.media.destroy');

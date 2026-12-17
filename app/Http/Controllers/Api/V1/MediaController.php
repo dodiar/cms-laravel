@@ -10,11 +10,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class MediaController extends Controller
 {
     /**
-     * Serve an active media file from its configured storage disk.
+     * Serve an active media file only if it is linked to at least one published post.
      */
     public function show(int $id): StreamedResponse
     {
-        $media = Media::findOrFail($id);
+        $media = Media::query()
+            ->whereKey($id)
+            ->whereHas('coverPosts', fn ($query) => $query->published())
+            ->firstOrFail();
 
         if (! Storage::disk($media->disk)->exists($media->path)) {
             abort(404);
