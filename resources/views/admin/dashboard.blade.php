@@ -68,6 +68,7 @@
         <section id="halaman" class="stat-card" aria-labelledby="stat-heading-pages">
             <div class="stat-card-header">
                 <h2 id="stat-heading-pages" class="stat-label">Halaman</h2>
+                <a href="{{ route('admin.pages.index') }}" class="stat-action-link">Kelola Halaman</a>
             </div>
             <div class="stat-value">{{ $stats['pages']['active'] }}</div>
             <dl class="stat-breakdown">

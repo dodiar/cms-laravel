@@ -45,7 +45,7 @@
 
                     @can('viewAny', App\Models\Page::class)
                         <li>
-                            <a href="{{ route('admin.dashboard') }}#halaman" class="admin-nav-link">
+                            <a href="{{ route('admin.pages.index') }}" class="admin-nav-link {{ request()->routeIs('admin.pages.*') ? 'is-active' : '' }}">
                                 Halaman
                             </a>
                         </li>
