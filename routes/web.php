@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
@@ -63,6 +64,33 @@ Route::prefix('admin')->group(function () {
                     ->whereNumber('id')
                     ->name('unpublish');
                 Route::post('/{id}/restore', [AdminPostController::class, 'restore'])
+                    ->whereNumber('id')
+                    ->name('restore');
+            });
+
+            Route::prefix('pages')->name('admin.pages.')->group(function () {
+                Route::get('/', [AdminPageController::class, 'index'])
+                    ->name('index');
+                Route::get('/create', [AdminPageController::class, 'create'])
+                    ->name('create');
+                Route::post('/', [AdminPageController::class, 'store'])
+                    ->name('store');
+                Route::get('/{id}/edit', [AdminPageController::class, 'edit'])
+                    ->whereNumber('id')
+                    ->name('edit');
+                Route::put('/{id}', [AdminPageController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('update');
+                Route::delete('/{id}', [AdminPageController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('destroy');
+                Route::post('/{id}/publish', [AdminPageController::class, 'publish'])
+                    ->whereNumber('id')
+                    ->name('publish');
+                Route::post('/{id}/unpublish', [AdminPageController::class, 'unpublish'])
+                    ->whereNumber('id')
+                    ->name('unpublish');
+                Route::post('/{id}/restore', [AdminPageController::class, 'restore'])
                     ->whereNumber('id')
                     ->name('restore');
             });
