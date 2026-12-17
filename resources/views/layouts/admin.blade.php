@@ -77,7 +77,7 @@
 
                     @can('viewAny', App\Models\User::class)
                         <li>
-                            <a href="{{ route('admin.dashboard') }}#pengguna" class="admin-nav-link">
+                            <a href="{{ route('admin.users.index') }}" class="admin-nav-link {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
                                 Pengguna
                             </a>
                         </li>
