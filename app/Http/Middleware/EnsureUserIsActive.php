@@ -34,6 +34,18 @@ class EnsureUserIsActive
             abort(403, 'Akun pengguna tidak aktif.');
         }
 
+        if ($request->hasSession()) {
+            $sessionPasswordHash = $request->session()->get('password_hash_web');
+
+            if (is_string($sessionPasswordHash) && ! hash_equals($sessionPasswordHash, $user->getAuthPassword())) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('admin.login');
+            }
+        }
+
         return $next($request);
     }
 }

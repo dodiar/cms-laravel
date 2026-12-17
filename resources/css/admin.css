@@ -224,6 +224,7 @@ a:hover {
 }
 
 .admin-nav-toggle {
+  display: none;
   padding: 0.4rem 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 6px;
@@ -235,11 +236,19 @@ a:hover {
 }
 
 .admin-nav {
-  display: none;
+  display: block;
   margin-top: 1rem;
 }
 
-.admin-nav.is-open {
+.admin-sidebar.is-js-ready .admin-nav-toggle {
+  display: inline-flex;
+}
+
+.admin-sidebar.is-js-ready .admin-nav {
+  display: none;
+}
+
+.admin-sidebar.is-js-ready .admin-nav.is-open {
   display: block;
 }
 
@@ -340,11 +349,13 @@ a:hover {
     padding: 1.25rem 1rem;
   }
 
-  .admin-nav-toggle {
+  .admin-nav-toggle,
+  .admin-sidebar.is-js-ready .admin-nav-toggle {
     display: none;
   }
 
-  .admin-nav {
+  .admin-nav,
+  .admin-sidebar.is-js-ready .admin-nav {
     display: block;
     margin-top: 1.5rem;
   }

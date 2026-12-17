@@ -31,7 +31,7 @@ Route::prefix('admin')->group(function () {
             ->name('admin.login.store');
     });
 
-    Route::middleware('auth')->group(function () {
+    Route::middleware('auth:web')->group(function () {
         Route::post('/logout', [AdminAuthController::class, 'logout'])
             ->name('admin.logout');
 

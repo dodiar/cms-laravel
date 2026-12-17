@@ -2,12 +2,15 @@
  * Minimal progressive enhancement for admin sidebar mobile toggle.
  */
 document.addEventListener('DOMContentLoaded', () => {
+    const sidebar = document.querySelector('.admin-sidebar');
     const toggle = document.querySelector('[data-admin-nav-toggle]');
     const nav = document.querySelector('[data-admin-nav]');
 
-    if (!toggle || !nav) {
+    if (!sidebar || !toggle || !nav) {
         return;
     }
+
+    sidebar.classList.add('is-js-ready');
 
     const setOpen = (isOpen) => {
         nav.classList.toggle('is-open', isOpen);

@@ -5,7 +5,11 @@ namespace Tests\Feature\Admin;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AdminAuthAndLayoutTest extends TestCase
@@ -168,6 +172,71 @@ class AdminAuthAndLayoutTest extends TestCase
         $response = $this->get(route('admin.dashboard'));
 
         $response->assertForbidden();
+        $this->assertGuest('web');
+    }
+
+    public function test_existing_web_session_is_invalidated_when_another_admin_resets_password(): void
+    {
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+        $targetUser = User::factory()->create([
+            'email' => 'admin-test@example.com',
+            'password' => 'old-password',
+            'role' => UserRole::Editor,
+            'is_active' => true,
+        ]);
+
+        $this->post(route('admin.login.store'), [
+            'email' => 'admin-test@example.com',
+            'password' => 'old-password',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($targetUser, 'web');
+
+        Sanctum::actingAs($admin);
+        $this->putJson(route('api.v1.admin.users.update', ['id' => $targetUser->id]), [
+            'password' => 'new-secure-password',
+            'password_confirmation' => 'new-secure-password',
+        ])->assertOk();
+
+        // Simulate a subsequent HTTP request where SessionGuard reloads the user from DB.
+        Auth::guard('web')->forgetUser();
+
+        $response = $this->get(route('admin.dashboard'));
+
+        $response->assertRedirect(route('admin.login'));
+        $this->assertGuest('web');
+    }
+
+    public function test_concurrent_login_cannot_create_session_with_old_password_during_reset(): void
+    {
+        $targetUser = User::factory()->create([
+            'email' => 'admin-test@example.com',
+            'password' => 'old-password',
+            'role' => UserRole::Editor,
+            'is_active' => true,
+        ]);
+
+        Hash::shouldReceive('check')
+            ->once()
+            ->andReturnUsing(function (string $value, string $hashedValue) use ($targetUser): bool {
+                $verified = password_verify($value, $hashedValue);
+                DB::table('users')
+                    ->where('id', $targetUser->id)
+                    ->update(['password' => password_hash('new-concurrent-password', PASSWORD_BCRYPT)]);
+
+                return $verified;
+            });
+
+        $response = $this->from(route('admin.login'))->post(route('admin.login.store'), [
+            'email' => 'admin-test@example.com',
+            'password' => 'old-password',
+        ]);
+
+        $response->assertRedirect(route('admin.login'));
+        $response->assertSessionHasErrors('email');
         $this->assertGuest('web');
     }
 
