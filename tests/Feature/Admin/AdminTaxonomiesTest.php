@@ -210,4 +210,38 @@ class AdminTaxonomiesTest extends TestCase
             ->get(route('admin.posts.create'))
             ->assertSeeText('Laravel PHP');
     }
+
+    public function test_taxonomy_pagination_uses_admin_pagination_view_without_tailwind_svg_markup(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        Category::factory()->count(17)->create();
+
+        $response = $this->actingAs($editor, 'web')->get(route('admin.categories.index'));
+
+        $response->assertOk();
+        $response->assertSee('class="admin-pagination-nav"', false);
+        $response->assertSeeText('Halaman 1 dari 2 (17 total)');
+        $response->assertSeeText('Berikutnya');
+        $response->assertDontSee('<svg', false);
+    }
+
+    public function test_out_of_range_page_shows_back_link_preserving_filters_and_trash(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $trashedTag = Tag::factory()->create(['name' => 'FilterCocok']);
+        $trashedTag->delete();
+
+        $response = $this->actingAs($editor, 'web')->get(route('admin.tags.index', [
+            'trash' => 1,
+            'search' => 'FilterCocok',
+            'page' => 2,
+        ]));
+
+        $response->assertOk();
+        $response->assertSeeText('Halaman 2 berada di luar jangkauan hasil.');
+        $response->assertSeeText('Kembali ke Halaman 1');
+        $response->assertSee('trash=1', false);
+        $response->assertSee('search=FilterCocok', false);
+        $response->assertSee('page=1', false);
+    }
 }
