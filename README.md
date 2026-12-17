@@ -34,11 +34,11 @@ Fondasi proyek CMS berbasis Laravel 12.
    php artisan key:generate
    ```
 
-5. **Buat symbolic link storage publik** (agar berkas media pada disk `public` dapat diakses melalui `/storage/...`)
-   ```bash
-   php artisan storage:link
-   ```
-   Pastikan `APP_URL` pada `.env` sesuai dengan URL server Anda (default lokal `http://127.0.0.1:8000` untuk `php artisan serve`). Jika menggunakan `MEDIA_DISK=local` (privat), URL media otomatis diarahkan melalui endpoint penyajian `/api/v1/media/{id}/file`.
+5. **Konfigurasi URL & penyimpanan media**
+   Pastikan `APP_URL` pada `.env` sesuai dengan URL server Anda (default lokal `http://127.0.0.1:8000` untuk `php artisan serve`). Secara default media disimpan pada disk privat `local` (`storage/app/private`) sehingga tidak dapat diakses langsung tanpa kontrol aplikasi:
+   - Akses publik melalui `GET /api/v1/media/{id}/file` hanya menyajikan media aktif yang terhubung ke artikel berstatus `published`.
+   - Pratinjau admin melalui `GET /api/v1/admin/media/{id}/file` memerlukan token Sanctum, akun aktif, dan `MediaPolicy::view` (Author hanya dapat melihat miliknya).
+   - Jika Anda tetap membutuhkan symlink `public/storage` untuk aset publik lain, jalankan `php artisan storage:link`.
 
 ## Konfigurasi Database
 

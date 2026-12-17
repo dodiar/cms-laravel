@@ -6,7 +6,10 @@ info:
     Dokumentasi OpenAPI 3.0.3 untuk seluruh endpoint MVP CMS Laravel (`/api/v1`).
     Endpoint admin dan profil menggunakan Laravel Sanctum Bearer Token (`Authorization: Bearer <token>`)
     serta pemeriksaan akun aktif (`is_active = true`) dan otorisasi berbasis role (`admin`, `editor`, `author`)
-    dan kepemilikan objek. Jangan pernah menyertakan kredensial atau token nyata di dokumentasi ini.
+    dan kepemilikan objek. Media disimpan pada disk privat `local` secara default: akses file publik
+    (`GET /media/{id}/file`) hanya diizinkan untuk media aktif yang terhubung ke artikel `published`,
+    sedangkan pratinjau admin (`GET /admin/media/{id}/file`) memerlukan autentikasi dan `MediaPolicy::view`.
+    Jangan pernah menyertakan kredensial atau token nyata di dokumentasi ini.
 
 servers:
   - url: http://127.0.0.1:8000/api/v1
@@ -22,7 +25,7 @@ tags:
   - name: Admin Tags
     description: Pengelolaan tag (Admin & Editor)
   - name: Admin Media
-    description: Upload, daftar, trash, dan restore media (Admin, Editor, Author untuk miliknya)
+    description: Upload, pratinjau, daftar, trash, dan restore media
   - name: Admin Posts
     description: CRUD, trash, restore, publish, dan unpublish artikel
   - name: Admin Pages
@@ -122,65 +125,85 @@ components:
         first:
           type: string
           nullable: true
+          example: http://127.0.0.1:8000/api/v1/posts?page=1
         last:
           type: string
           nullable: true
+          example: http://127.0.0.1:8000/api/v1/posts?page=2
         prev:
           type: string
           nullable: true
         next:
           type: string
           nullable: true
+          example: http://127.0.0.1:8000/api/v1/posts?page=2
     PaginationMeta:
       type: object
       properties:
         current_page:
           type: integer
+          example: 1
         from:
           type: integer
           nullable: true
+          example: 1
         last_page:
           type: integer
+          example: 2
         path:
           type: string
+          example: http://127.0.0.1:8000/api/v1/posts
         per_page:
           type: integer
+          example: 15
         to:
           type: integer
           nullable: true
+          example: 15
         total:
           type: integer
+          example: 20
     User:
       type: object
       properties:
         id:
           type: integer
+          example: 1
         name:
           type: string
+          example: Demo Admin
         email:
           type: string
           format: email
+          example: admin@example.com
         role:
           type: string
           enum: [admin, editor, author]
+          example: admin
         is_active:
           type: boolean
+          example: true
     PublicAuthor:
       type: object
       properties:
         id:
           type: integer
+          example: 2
         name:
           type: string
+          example: Demo Author
     Category:
       type: object
       properties:
         id:
           type: integer
+          example: 1
         name:
           type: string
+          example: Teknologi
         slug:
           type: string
+          example: teknologi
         created_at:
           type: string
           format: date-time
@@ -198,10 +221,13 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         name:
           type: string
+          example: Laravel
         slug:
           type: string
+          example: laravel
         created_at:
           type: string
           format: date-time
@@ -219,22 +245,30 @@ components:
       properties:
         id:
           type: integer
+          example: 10
         uploaded_by:
           type: integer
+          example: 2
         disk:
           type: string
+          example: local
         path:
           type: string
+          example: media/2026/12/550e8400-e29b-41d4-a716-446655440000.png
         url:
           type: string
           format: uri
+          example: http://127.0.0.1:8000/api/v1/admin/media/10/file
         original_name:
           type: string
+          example: cover.png
         mime_type:
           type: string
           enum: [image/jpeg, image/png, image/webp]
+          example: image/png
         size:
           type: integer
+          example: 48210
         created_at:
           type: string
           format: date-time
@@ -252,27 +286,36 @@ components:
       properties:
         id:
           type: integer
+          example: 5
         author_id:
           type: integer
+          example: 2
         category_id:
           type: integer
           nullable: true
+          example: 1
         cover_media_id:
           type: integer
           nullable: true
+          example: 10
         title:
           type: string
+          example: Panduan CMS Laravel
         slug:
           type: string
+          example: panduan-cms-laravel
         excerpt:
           type: string
           nullable: true
+          example: Ringkasan singkat artikel
         body:
           type: string
           nullable: true
+          example: Isi lengkap artikel.
         status:
           type: string
           enum: [draft, published]
+          example: draft
         published_at:
           type: string
           format: date-time
@@ -308,10 +351,13 @@ components:
       properties:
         id:
           type: integer
+          example: 5
         title:
           type: string
+          example: Panduan CMS Laravel
         slug:
           type: string
+          example: panduan-cms-laravel
         excerpt:
           type: string
           nullable: true
@@ -342,6 +388,7 @@ components:
             url:
               type: string
               format: uri
+              example: http://127.0.0.1:8000/api/v1/media/10/file
             original_name:
               type: string
             mime_type:
@@ -364,18 +411,24 @@ components:
       properties:
         id:
           type: integer
+          example: 3
         author_id:
           type: integer
+          example: 2
         title:
           type: string
+          example: Tentang Kami
         slug:
           type: string
+          example: tentang-kami
         body:
           type: string
           nullable: true
+          example: Halaman statis profil.
         status:
           type: string
           enum: [draft, published]
+          example: draft
         published_at:
           type: string
           format: date-time
@@ -399,10 +452,13 @@ components:
       properties:
         id:
           type: integer
+          example: 3
         title:
           type: string
+          example: Tentang Kami
         slug:
           type: string
+          example: tentang-kami
         body:
           type: string
         published_at:
@@ -412,6 +468,165 @@ components:
           $ref: '#/components/schemas/PublicAuthor'
 
   responses:
+    CategoryItemResponse:
+      description: Respons detail/hasil mutasi kategori.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Category'
+    CategoryListResponse:
+      description: Daftar kategori terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    TagItemResponse:
+      description: Respons detail/hasil mutasi tag.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Tag'
+    TagListResponse:
+      description: Daftar tag terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    MediaItemResponse:
+      description: Respons metadata media.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Media'
+    MediaListResponse:
+      description: Daftar metadata media terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Media'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    MediaBinaryResponse:
+      description: 'Konten biner gambar aktif (JPEG, PNG, atau WebP) dengan header `X-Content-Type-Options: nosniff`.'
+      content:
+        image/jpeg:
+          schema:
+            type: string
+            format: binary
+        image/png:
+          schema:
+            type: string
+            format: binary
+        image/webp:
+          schema:
+            type: string
+            format: binary
+    PostItemResponse:
+      description: Respons detail/hasil mutasi artikel.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Post'
+    PostListResponse:
+      description: Daftar artikel terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Post'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    PageItemResponse:
+      description: Respons detail/hasil mutasi halaman.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/Page'
+    PageListResponse:
+      description: Daftar halaman terpaginasi.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Page'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
+    UserItemResponse:
+      description: Respons detail/hasil mutasi pengguna (tanpa password atau token).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                $ref: '#/components/schemas/User'
+    UserListResponse:
+      description: Daftar pengguna terpaginasi (tanpa password atau token).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+              links:
+                $ref: '#/components/schemas/PaginationLinks'
+              meta:
+                $ref: '#/components/schemas/PaginationMeta'
     Unauthorized:
       description: Token tidak ada atau tidak valid.
       content:
@@ -536,20 +751,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar kategori aktif terpaginasi.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Category'
-                  links:
-                    $ref: '#/components/schemas/PaginationLinks'
-                  meta:
-                    $ref: '#/components/schemas/PaginationMeta'
+          $ref: '#/components/responses/CategoryListResponse'
 
   /tags:
     get:
@@ -560,20 +762,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar tag aktif terpaginasi.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Tag'
-                  links:
-                    $ref: '#/components/schemas/PaginationLinks'
-                  meta:
-                    $ref: '#/components/schemas/PaginationMeta'
+          $ref: '#/components/responses/TagListResponse'
 
   /posts:
     get:
@@ -651,12 +840,16 @@ paths:
   /media/{id}/file:
     get:
       tags: [Public]
-      summary: Sajikan file media aktif (terutama untuk disk privat `local`)
+      summary: Sajikan file media publik (hanya jika terhubung ke artikel published)
+      description: >
+        Hanya menyajikan media aktif yang terhubung sebagai `cover_media_id` pada minimal satu
+        artikel berstatus `published` (tidak di trash dan `published_at <= now()`).
+        Media yang belum terpakai, hanya terpasang di draft, atau berada di trash mengembalikan `404`.
       parameters:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Konten biner gambar (JPEG, PNG, atau WebP).
+          $ref: '#/components/responses/MediaBinaryResponse'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -672,7 +865,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar kategori terpaginasi.
+          $ref: '#/components/responses/CategoryListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -698,7 +891,7 @@ paths:
                   example: teknologi
       responses:
         '201':
-          description: Kategori berhasil dibuat.
+          $ref: '#/components/responses/CategoryItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -716,7 +909,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Detail kategori.
+          $ref: '#/components/responses/CategoryItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -744,7 +937,7 @@ paths:
                   type: string
       responses:
         '200':
-          description: Kategori diperbarui.
+          $ref: '#/components/responses/CategoryItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -780,7 +973,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Kategori dipulihkan.
+          $ref: '#/components/responses/CategoryItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -800,7 +993,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar tag terpaginasi.
+          $ref: '#/components/responses/TagListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -826,7 +1019,7 @@ paths:
                   example: laravel
       responses:
         '201':
-          description: Tag berhasil dibuat.
+          $ref: '#/components/responses/TagItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -844,7 +1037,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Detail tag.
+          $ref: '#/components/responses/TagItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -872,7 +1065,7 @@ paths:
                   type: string
       responses:
         '200':
-          description: Tag diperbarui.
+          $ref: '#/components/responses/TagItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -908,7 +1101,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Tag dipulihkan.
+          $ref: '#/components/responses/TagItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -928,7 +1121,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar metadata media terpaginasi.
+          $ref: '#/components/responses/MediaListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -951,13 +1144,31 @@ paths:
                   format: binary
       responses:
         '201':
-          description: Media berhasil diunggah.
+          $ref: '#/components/responses/MediaItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/media/{id}/file:
+    get:
+      tags: [Admin Media]
+      summary: Pratinjau file media aktif (terautentikasi & mengikuti MediaPolicy::view)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/MediaBinaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /admin/media/{id}:
     delete:
@@ -987,7 +1198,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Media dipulihkan.
+          $ref: '#/components/responses/MediaItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1009,7 +1220,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar artikel terpaginasi.
+          $ref: '#/components/responses/PostListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1051,7 +1262,7 @@ paths:
                     type: integer
       responses:
         '201':
-          description: Artikel draft dibuat.
+          $ref: '#/components/responses/PostItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1069,7 +1280,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Detail artikel.
+          $ref: '#/components/responses/PostItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1113,7 +1324,7 @@ paths:
                     type: integer
       responses:
         '200':
-          description: Artikel diperbarui.
+          $ref: '#/components/responses/PostItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1149,7 +1360,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Artikel dipulihkan beserta relasinya.
+          $ref: '#/components/responses/PostItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1167,7 +1378,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Artikel dipublikasikan (no-op jika sudah published).
+          $ref: '#/components/responses/PostItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1187,7 +1398,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Artikel dikembalikan ke draft.
+          $ref: '#/components/responses/PostItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1209,7 +1420,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar halaman terpaginasi.
+          $ref: '#/components/responses/PageListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1238,7 +1449,7 @@ paths:
                   nullable: true
       responses:
         '201':
-          description: Halaman draft dibuat.
+          $ref: '#/components/responses/PageItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1256,7 +1467,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Detail halaman.
+          $ref: '#/components/responses/PageItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1287,7 +1498,7 @@ paths:
                   nullable: true
       responses:
         '200':
-          description: Halaman diperbarui.
+          $ref: '#/components/responses/PageItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1323,7 +1534,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Halaman dipulihkan.
+          $ref: '#/components/responses/PageItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1341,7 +1552,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Halaman dipublikasikan (no-op jika sudah published).
+          $ref: '#/components/responses/PageItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1361,7 +1572,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Halaman dikembalikan ke draft.
+          $ref: '#/components/responses/PageItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1390,7 +1601,7 @@ paths:
         - $ref: '#/components/parameters/PerPageAdminParam'
       responses:
         '200':
-          description: Daftar pengguna terpaginasi (tanpa password atau token).
+          $ref: '#/components/responses/UserListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1424,7 +1635,7 @@ paths:
                   default: true
       responses:
         '201':
-          description: Pengguna dibuat.
+          $ref: '#/components/responses/UserItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1442,7 +1653,7 @@ paths:
         - $ref: '#/components/parameters/IdParam'
       responses:
         '200':
-          description: Detail pengguna.
+          $ref: '#/components/responses/UserItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1482,7 +1693,7 @@ paths:
                   type: boolean
       responses:
         '200':
-          description: Pengguna diperbarui.
+          $ref: '#/components/responses/UserItemResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

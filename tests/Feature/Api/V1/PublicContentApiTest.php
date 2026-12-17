@@ -228,14 +228,13 @@ class PublicContentApiTest extends TestCase
             ->assertJsonPath('data.tags.0.slug', 'tutorial');
     }
 
-    public function test_uploaded_cover_media_url_is_accessible_after_publish_on_private_and_public_disks(): void
+    public function test_public_media_file_is_only_accessible_when_attached_to_published_post(): void
     {
         $pngBinary = base64_decode(
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
         );
 
         Storage::fake('local');
-        config(['filesystems.media_disk' => 'local']);
 
         $editor = User::factory()->editor()->create();
         Sanctum::actingAs($editor);
@@ -245,18 +244,37 @@ class PublicContentApiTest extends TestCase
         ])->assertCreated();
 
         $mediaId = $upload->json('data.id');
+        $publicMediaUrl = "/api/v1/media/{$mediaId}/file";
 
+        // 1. Unattached media cannot be accessed publicly
+        $this->get($publicMediaUrl)->assertNotFound();
+
+        // 2. Media attached only to a draft post cannot be accessed publicly
         $postResponse = $this->postJson('/api/v1/admin/posts', [
-            'title' => 'Artikel dengan Cover Privat',
-            'slug' => 'artikel-cover-privat',
+            'title' => 'Artikel dengan Cover Terkontrol',
+            'slug' => 'artikel-cover-terkontrol',
             'body' => '<p>Isi artikel</p>',
             'cover_media_id' => $mediaId,
         ])->assertCreated();
 
         $postId = $postResponse->json('data.id');
+        $this->get($publicMediaUrl)->assertNotFound();
+
+        // 3. Future-dated published post cover cannot be accessed publicly
+        Post::whereKey($postId)->update([
+            'status' => ContentStatus::Published->value,
+            'published_at' => now()->addHour(),
+        ]);
+        $this->get($publicMediaUrl)->assertNotFound();
+
+        // 4. Published post with non-future published_at makes cover accessible publicly
+        Post::whereKey($postId)->update([
+            'status' => ContentStatus::Draft->value,
+            'published_at' => null,
+        ]);
         $this->postJson("/api/v1/admin/posts/{$postId}/publish")->assertOk();
 
-        $detail = $this->getJson('/api/v1/posts/artikel-cover-privat')->assertOk();
+        $detail = $this->getJson('/api/v1/posts/artikel-cover-terkontrol')->assertOk();
         $coverUrl = $detail->json('data.cover_media.url');
 
         $this->assertNotEmpty($coverUrl);
@@ -267,33 +285,15 @@ class PublicContentApiTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertSame($pngBinary, $fileResponse->streamedContent());
 
-        $this->deleteJson("/api/v1/admin/media/{$mediaId}")->assertNoContent();
+        // 5. Trashing the post hides the cover from public access again
+        $this->deleteJson("/api/v1/admin/posts/{$postId}")->assertNoContent();
         $this->get($coverUrl)->assertNotFound();
 
-        Storage::fake('public', ['url' => 'http://127.0.0.1:8000/storage']);
-        config(['filesystems.media_disk' => 'public']);
+        // 6. Restoring the post makes it accessible again, and trashing the media returns 404
+        $this->postJson("/api/v1/admin/posts/{$postId}/restore")->assertOk();
+        $this->get($coverUrl)->assertOk();
 
-        $publicUpload = $this->post('/api/v1/admin/media', [
-            'file' => UploadedFile::fake()->createWithContent('cover-public.png', $pngBinary),
-        ])->assertCreated();
-
-        $publicMediaId = $publicUpload->json('data.id');
-        $publicMediaPath = $publicUpload->json('data.path');
-
-        $publicPost = $this->postJson('/api/v1/admin/posts', [
-            'title' => 'Artikel dengan Cover Publik',
-            'slug' => 'artikel-cover-publik',
-            'body' => '<p>Isi artikel publik</p>',
-            'cover_media_id' => $publicMediaId,
-        ])->assertCreated();
-
-        $this->postJson('/api/v1/admin/posts/'.$publicPost->json('data.id').'/publish')->assertOk();
-
-        $publicDetail = $this->getJson('/api/v1/posts/artikel-cover-publik')->assertOk();
-        $this->assertSame(
-            'http://127.0.0.1:8000/storage/'.$publicMediaPath,
-            $publicDetail->json('data.cover_media.url')
-        );
-        Storage::disk('public')->assertExists($publicMediaPath);
+        $this->deleteJson("/api/v1/admin/media/{$mediaId}")->assertNoContent();
+        $this->get($coverUrl)->assertNotFound();
     }
 }

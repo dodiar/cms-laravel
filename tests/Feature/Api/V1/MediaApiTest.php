@@ -21,6 +21,7 @@ class MediaApiTest extends TestCase
 
         $this->getJson('/api/v1/admin/media')->assertUnauthorized();
         $this->postJson('/api/v1/admin/media')->assertUnauthorized();
+        $this->getJson("/api/v1/admin/media/{$media->id}/file")->assertUnauthorized();
         $this->deleteJson("/api/v1/admin/media/{$media->id}")->assertUnauthorized();
         $this->postJson("/api/v1/admin/media/{$media->id}/restore")->assertUnauthorized();
 
@@ -29,13 +30,14 @@ class MediaApiTest extends TestCase
 
         $this->getJson('/api/v1/admin/media')->assertForbidden();
         $this->postJson('/api/v1/admin/media')->assertForbidden();
+        $this->getJson("/api/v1/admin/media/{$media->id}/file")->assertForbidden();
         $this->deleteJson("/api/v1/admin/media/{$media->id}")->assertForbidden();
         $this->postJson("/api/v1/admin/media/{$media->id}/restore")->assertForbidden();
     }
 
     public function test_valid_image_uploads_succeed_with_random_path_and_authenticated_uploader(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $author = User::factory()->author()->create();
         $otherUser = User::factory()->editor()->create();
@@ -53,12 +55,12 @@ class MediaApiTest extends TestCase
 
             $response->assertCreated()
                 ->assertJsonPath('data.uploaded_by', $author->id)
-                ->assertJsonPath('data.disk', 'public')
+                ->assertJsonPath('data.disk', 'local')
                 ->assertJsonPath('data.original_name', $file->getClientOriginalName());
 
             $storedPath = $response->json('data.path');
             $this->assertNotSame($file->getClientOriginalName(), basename($storedPath));
-            Storage::disk('public')->assertExists($storedPath);
+            Storage::disk('local')->assertExists($storedPath);
         }
 
         $this->assertDatabaseCount('media', 3);
@@ -66,7 +68,7 @@ class MediaApiTest extends TestCase
 
     public function test_long_and_unsanitized_original_filename_is_clamped_safely(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $author = User::factory()->author()->create();
         Sanctum::actingAs($author);
@@ -87,7 +89,7 @@ class MediaApiTest extends TestCase
 
     public function test_invalid_dangerous_corrupted_or_oversized_uploads_are_rejected_with_422(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $author = User::factory()->author()->create();
         Sanctum::actingAs($author);
@@ -122,7 +124,7 @@ class MediaApiTest extends TestCase
         $this->assertStringContainsString('5120', $oversizedResponse->json('errors.file.0'));
 
         $this->assertDatabaseCount('media', 0);
-        $this->assertCount(0, Storage::disk('public')->allFiles());
+        $this->assertCount(0, Storage::disk('local')->allFiles());
     }
 
     public function test_list_and_trash_respect_role_and_ownership_with_pagination(): void
@@ -210,9 +212,43 @@ class MediaApiTest extends TestCase
         Storage::disk('public')->assertExists($otherPath);
     }
 
+    public function test_admin_media_preview_enforces_ownership_and_policy(): void
+    {
+        Storage::fake('local');
+
+        $author = User::factory()->author()->create();
+        $otherAuthor = User::factory()->author()->create();
+        $editor = User::factory()->editor()->create();
+
+        Sanctum::actingAs($author);
+
+        $pngBinary = $this->minimalPngBinary();
+        $upload = $this->post('/api/v1/admin/media', [
+            'file' => UploadedFile::fake()->createWithContent('draft-only.png', $pngBinary),
+        ])->assertCreated();
+
+        $mediaId = $upload->json('data.id');
+        $previewUrl = $upload->json('data.url');
+
+        $ownerPreview = $this->get($previewUrl);
+        $ownerPreview->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame($pngBinary, $ownerPreview->streamedContent());
+
+        Sanctum::actingAs($otherAuthor);
+        $this->getJson($previewUrl)->assertForbidden();
+
+        Sanctum::actingAs($editor);
+        $this->get($previewUrl)->assertOk();
+
+        $this->deleteJson("/api/v1/admin/media/{$mediaId}")->assertNoContent();
+        $this->getJson($previewUrl)->assertNotFound();
+    }
+
     public function test_soft_delete_and_restore_preserve_file_and_hide_cover_while_trashed(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $author = User::factory()->author()->create();
         Sanctum::actingAs($author);
@@ -232,7 +268,7 @@ class MediaApiTest extends TestCase
         $this->deleteJson("/api/v1/admin/media/{$mediaId}")->assertNoContent();
 
         $this->assertSoftDeleted('media', ['id' => $mediaId]);
-        Storage::disk('public')->assertExists($path);
+        Storage::disk('local')->assertExists($path);
         $this->assertNull($post->fresh('coverMedia')->coverMedia);
 
         $this->deleteJson("/api/v1/admin/media/{$mediaId}")->assertNotFound();
@@ -244,7 +280,7 @@ class MediaApiTest extends TestCase
             ->assertJsonPath('data.path', $path)
             ->assertJsonPath('data.deleted_at', null);
 
-        Storage::disk('public')->assertExists($path);
+        Storage::disk('local')->assertExists($path);
         $this->assertTrue($post->fresh('coverMedia')->coverMedia->is($media));
 
         $this->postJson("/api/v1/admin/media/{$mediaId}/restore")->assertNotFound();
