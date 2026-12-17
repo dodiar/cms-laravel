@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
         ]);
 
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->is('api/*') ? null : route('admin.login'));
+        $middleware->redirectUsersTo(fn (): string => route('admin.dashboard'));
+
         $middleware->api(prepend: [
             ForceJsonResponse::class,
         ]);
