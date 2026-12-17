@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
+use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
+use App\Http\Controllers\Admin\TagController as AdminTagController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\PostController;
@@ -91,6 +93,48 @@ Route::prefix('admin')->group(function () {
                     ->whereNumber('id')
                     ->name('unpublish');
                 Route::post('/{id}/restore', [AdminPageController::class, 'restore'])
+                    ->whereNumber('id')
+                    ->name('restore');
+            });
+
+            Route::prefix('categories')->name('admin.categories.')->group(function () {
+                Route::get('/', [AdminCategoryController::class, 'index'])
+                    ->name('index');
+                Route::get('/create', [AdminCategoryController::class, 'create'])
+                    ->name('create');
+                Route::post('/', [AdminCategoryController::class, 'store'])
+                    ->name('store');
+                Route::get('/{id}/edit', [AdminCategoryController::class, 'edit'])
+                    ->whereNumber('id')
+                    ->name('edit');
+                Route::put('/{id}', [AdminCategoryController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('update');
+                Route::delete('/{id}', [AdminCategoryController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('destroy');
+                Route::post('/{id}/restore', [AdminCategoryController::class, 'restore'])
+                    ->whereNumber('id')
+                    ->name('restore');
+            });
+
+            Route::prefix('tags')->name('admin.tags.')->group(function () {
+                Route::get('/', [AdminTagController::class, 'index'])
+                    ->name('index');
+                Route::get('/create', [AdminTagController::class, 'create'])
+                    ->name('create');
+                Route::post('/', [AdminTagController::class, 'store'])
+                    ->name('store');
+                Route::get('/{id}/edit', [AdminTagController::class, 'edit'])
+                    ->whereNumber('id')
+                    ->name('edit');
+                Route::put('/{id}', [AdminTagController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('update');
+                Route::delete('/{id}', [AdminTagController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('destroy');
+                Route::post('/{id}/restore', [AdminTagController::class, 'restore'])
                     ->whereNumber('id')
                     ->name('restore');
             });
