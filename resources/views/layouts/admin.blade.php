@@ -61,7 +61,7 @@
 
                     @can('viewAny', App\Models\Category::class)
                         <li>
-                            <a href="{{ route('admin.dashboard') }}#kategori" class="admin-nav-link">
+                            <a href="{{ route('admin.categories.index') }}" class="admin-nav-link {{ request()->routeIs('admin.categories.*') ? 'is-active' : '' }}">
                                 Kategori
                             </a>
                         </li>
@@ -69,7 +69,7 @@
 
                     @can('viewAny', App\Models\Tag::class)
                         <li>
-                            <a href="{{ route('admin.dashboard') }}#tag" class="admin-nav-link">
+                            <a href="{{ route('admin.tags.index') }}" class="admin-nav-link {{ request()->routeIs('admin.tags.*') ? 'is-active' : '' }}">
                                 Tag
                             </a>
                         </li>

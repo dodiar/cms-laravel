@@ -108,12 +108,11 @@ class DashboardTest extends TestCase
         $response->assertSeeText('Kelola Halaman');
         $response->assertSeeText('Ringkasan Media');
         $response->assertSeeText('Ringkasan Kategori');
+        $response->assertSeeText('Kelola Kategori');
         $response->assertSeeText('Ringkasan Tag');
+        $response->assertSeeText('Kelola Tag');
         $response->assertSeeText('Ringkasan Pengguna');
         $response->assertDontSeeText('Kelola Media');
-        $response->assertDontSeeText('Kelola Media');
-        $response->assertDontSeeText('Kelola Kategori');
-        $response->assertDontSeeText('Kelola Tag');
         $response->assertDontSeeText('Kelola Pengguna');
         $response->assertDontSeeText('Belum ada konten.');
     }
@@ -145,7 +144,9 @@ class DashboardTest extends TestCase
         ]);
 
         $response->assertSeeText('Ringkasan Kategori');
+        $response->assertSeeText('Kelola Kategori');
         $response->assertSeeText('Ringkasan Tag');
+        $response->assertSeeText('Kelola Tag');
         $response->assertDontSeeText('Pengguna');
         $response->assertDontSeeText('Ringkasan Pengguna');
     }

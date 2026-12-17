@@ -118,6 +118,7 @@
             <section id="kategori" class="stat-card" aria-labelledby="stat-heading-categories">
                 <div class="stat-card-header">
                     <h2 id="stat-heading-categories" class="stat-label">Kategori</h2>
+                    <a href="{{ route('admin.categories.index') }}" class="stat-action-link">Kelola Kategori</a>
                 </div>
                 <div class="stat-value">{{ $stats['categories']['active'] }}</div>
                 <dl class="stat-breakdown">
@@ -140,6 +141,7 @@
             <section id="tag" class="stat-card" aria-labelledby="stat-heading-tags">
                 <div class="stat-card-header">
                     <h2 id="stat-heading-tags" class="stat-label">Tag</h2>
+                    <a href="{{ route('admin.tags.index') }}" class="stat-action-link">Kelola Tag</a>
                 </div>
                 <div class="stat-value">{{ $stats['tags']['active'] }}</div>
                 <dl class="stat-breakdown">
