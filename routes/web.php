@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Admin\TagController as AdminTagController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\PageController;
 use App\Http\Controllers\Public\PostController;
@@ -154,6 +155,21 @@ Route::prefix('admin')->group(function () {
                 Route::post('/{id}/restore', [AdminMediaController::class, 'restore'])
                     ->whereNumber('id')
                     ->name('restore');
+            });
+
+            Route::prefix('users')->name('admin.users.')->group(function () {
+                Route::get('/', [AdminUserController::class, 'index'])
+                    ->name('index');
+                Route::get('/create', [AdminUserController::class, 'create'])
+                    ->name('create');
+                Route::post('/', [AdminUserController::class, 'store'])
+                    ->name('store');
+                Route::get('/{id}/edit', [AdminUserController::class, 'edit'])
+                    ->whereNumber('id')
+                    ->name('edit');
+                Route::put('/{id}', [AdminUserController::class, 'update'])
+                    ->whereNumber('id')
+                    ->name('update');
             });
         });
     });

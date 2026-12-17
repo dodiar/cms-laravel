@@ -113,7 +113,7 @@ class DashboardTest extends TestCase
         $response->assertSeeText('Ringkasan Tag');
         $response->assertSeeText('Kelola Tag');
         $response->assertSeeText('Ringkasan Pengguna');
-        $response->assertDontSeeText('Kelola Pengguna');
+        $response->assertSeeText('Kelola Pengguna');
         $response->assertDontSeeText('Belum ada konten.');
     }
 

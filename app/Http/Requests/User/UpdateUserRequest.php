@@ -62,7 +62,10 @@ class UpdateUserRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email')->ignore($userId),
             ],
-            'password' => $this->passwordRules(required: false),
+            'password' => $this->passwordRules(
+                required: false,
+                confirmed: ! $this->is('api/*')
+            ),
             'role' => ['sometimes', 'required', Rule::enum(UserRole::class)],
             'is_active' => ['sometimes', 'boolean'],
         ];

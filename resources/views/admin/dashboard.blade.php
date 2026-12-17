@@ -165,6 +165,7 @@
             <section id="pengguna" class="stat-card" aria-labelledby="stat-heading-users">
                 <div class="stat-card-header">
                     <h2 id="stat-heading-users" class="stat-label">Pengguna</h2>
+                    <a href="{{ route('admin.users.index') }}" class="stat-action-link">Kelola Pengguna</a>
                 </div>
                 <div class="stat-value">{{ $stats['users']['total'] }}</div>
                 <dl class="stat-breakdown">
