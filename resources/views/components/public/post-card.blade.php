@@ -4,7 +4,7 @@
 ])
 
 @php
-    $postUrl = $href ?? url('/#artikel');
+    $postUrl = $href ?? route('public.posts.show', $post->slug);
     $coverMedia = $post->coverMedia;
     $category = $post->category;
     $author = $post->author;
@@ -29,7 +29,9 @@
     <div class="post-card-body">
         <div class="post-card-meta">
             @if ($category)
-                <x-public.badge variant="accent">{{ $category->name }}</x-public.badge>
+                <x-public.badge :href="route('public.posts.index', ['category' => $category->slug])" variant="accent">
+                    {{ $category->name }}
+                </x-public.badge>
             @endif
 
             @if ($publishedLabel)
