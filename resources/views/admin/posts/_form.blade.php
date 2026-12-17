@@ -39,14 +39,27 @@
     </div>
 
     <div class="form-grid form-grid-2">
+        @php
+            $hasTrashedCategory = $post->exists && $post->category_id !== null && ! $categories->contains('id', $post->category_id);
+            $selectedCategory = old('category_id', $hasTrashedCategory ? '__keep_trashed__' : $post->category_id);
+
+            $hasTrashedCover = $post->exists && $post->cover_media_id !== null && ! $mediaItems->contains('id', $post->cover_media_id);
+            $selectedCover = old('cover_media_id', $hasTrashedCover ? '__keep_trashed__' : $post->cover_media_id);
+        @endphp
+
         <div class="form-group">
             <label for="category_id" class="form-label">Kategori</label>
             <select id="category_id" name="category_id" class="form-control">
-                <option value="">Tanpa Kategori</option>
+                <option value="" {{ (string) $selectedCategory === '' ? 'selected' : '' }}>Tanpa Kategori</option>
+                @if ($hasTrashedCategory)
+                    <option value="__keep_trashed__" {{ (string) $selectedCategory === '__keep_trashed__' ? 'selected' : '' }}>
+                        [Di Trash] {{ $post->category?->name ?? 'Kategori #' . $post->category_id }} (pertahankan)
+                    </option>
+                @endif
                 @foreach ($categories as $category)
                     <option
                         value="{{ $category->id }}"
-                        {{ (string) old('category_id', $post->category_id) === (string) $category->id ? 'selected' : '' }}
+                        {{ (string) $selectedCategory === (string) $category->id ? 'selected' : '' }}
                     >
                         {{ $category->name }}
                     </option>
@@ -60,11 +73,16 @@
         <div class="form-group">
             <label for="cover_media_id" class="form-label">Media Sampul</label>
             <select id="cover_media_id" name="cover_media_id" class="form-control">
-                <option value="">Tanpa Media Sampul</option>
+                <option value="" {{ (string) $selectedCover === '' ? 'selected' : '' }}>Tanpa Media Sampul</option>
+                @if ($hasTrashedCover)
+                    <option value="__keep_trashed__" {{ (string) $selectedCover === '__keep_trashed__' ? 'selected' : '' }}>
+                        [Di Trash] {{ $post->coverMedia?->original_name ?? $post->coverMedia?->path ?? 'Media #' . $post->cover_media_id }} (pertahankan)
+                    </option>
+                @endif
                 @foreach ($mediaItems as $media)
                     <option
                         value="{{ $media->id }}"
-                        {{ (string) old('cover_media_id', $post->cover_media_id) === (string) $media->id ? 'selected' : '' }}
+                        {{ (string) $selectedCover === (string) $media->id ? 'selected' : '' }}
                     >
                         {{ $media->original_name ?: $media->path }}
                     </option>

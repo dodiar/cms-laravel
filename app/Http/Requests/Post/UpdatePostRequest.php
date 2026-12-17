@@ -27,6 +27,20 @@ class UpdatePostRequest extends FormRequest
     }
 
     /**
+     * Strip sentinel values that indicate keeping an existing trashed relation.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('category_id') === '__keep_trashed__') {
+            $this->offsetUnset('category_id');
+        }
+
+        if ($this->input('cover_media_id') === '__keep_trashed__') {
+            $this->offsetUnset('cover_media_id');
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, array<int, mixed>>

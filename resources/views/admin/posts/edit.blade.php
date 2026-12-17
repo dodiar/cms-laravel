@@ -17,20 +17,6 @@
         </div>
 
         <div class="admin-table-actions">
-            @can('publish', $post)
-                @if ($post->status === App\Enums\ContentStatus::Draft)
-                    <form method="POST" action="{{ route('admin.posts.publish', ['id' => $post->id]) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-primary">Publish</button>
-                    </form>
-                @else
-                    <form method="POST" action="{{ route('admin.posts.unpublish', ['id' => $post->id]) }}">
-                        @csrf
-                        <button type="submit" class="btn btn-outline">Unpublish</button>
-                    </form>
-                @endif
-            @endcan
-
             @can('delete', $post)
                 <details class="inline-confirm">
                     <summary class="btn btn-danger-outline">Hapus ke Trash</summary>
@@ -63,7 +49,16 @@
             @include('admin.posts._form')
 
             <div class="admin-table-actions">
-                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                <button type="submit" name="intent" value="save" class="btn btn-primary">Simpan Perubahan</button>
+
+                @can('publish', $post)
+                    @if ($post->status === App\Enums\ContentStatus::Draft)
+                        <button type="submit" name="intent" value="publish" class="btn btn-outline">Simpan &amp; Publish</button>
+                    @else
+                        <button type="submit" name="intent" value="unpublish" class="btn btn-outline">Simpan &amp; Kembalikan ke Draft</button>
+                    @endif
+                @endcan
+
                 <a href="{{ route('admin.posts.index') }}" class="btn btn-outline">Batal</a>
             </div>
         </form>

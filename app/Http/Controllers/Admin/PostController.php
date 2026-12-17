@@ -142,7 +142,11 @@ class PostController extends Controller
     {
         Gate::authorize('viewAny', Post::class);
 
-        $post = Post::with(['tags', 'category', 'coverMedia'])->findOrFail($id);
+        $post = Post::with([
+            'tags',
+            'category' => fn ($query) => $query->withTrashed(),
+            'coverMedia' => fn ($query) => $query->withTrashed(),
+        ])->findOrFail($id);
 
         Gate::authorize('view', $post);
         Gate::authorize('update', $post);
@@ -157,9 +161,9 @@ class PostController extends Controller
     }
 
     /**
-     * Update an existing active post.
+     * Update an existing active post, optionally publishing or unpublishing in the same submission.
      */
-    public function update(UpdatePostRequest $request, int $id): RedirectResponse
+    public function update(UpdatePostRequest $request, int $id, ContentPublicationService $publicationService): RedirectResponse
     {
         $post = Post::findOrFail($id);
 
@@ -188,10 +192,41 @@ class PostController extends Controller
 
                 $lockedPost->update($attributes);
 
-                $lockedPost->tags()->sync($validated['tag_ids'] ?? []);
+                $trashedTagIds = DB::table('post_tag')
+                    ->join('tags', 'tags.id', '=', 'post_tag.tag_id')
+                    ->where('post_tag.post_id', $lockedPost->id)
+                    ->whereNotNull('tags.deleted_at')
+                    ->pluck('tags.id')
+                    ->all();
+
+                $nextTagIds = array_values(array_unique([
+                    ...($validated['tag_ids'] ?? []),
+                    ...$trashedTagIds,
+                ]));
+
+                $lockedPost->tags()->sync($nextTagIds);
             });
         } catch (QueryException $exception) {
             $this->rethrowUnlessSlugUniqueViolation($exception);
+        }
+
+        $intent = $request->input('intent');
+        if ($intent === 'publish') {
+            Gate::authorize('publish', $post);
+            $publicationService->publish($post);
+
+            return redirect()
+                ->route('admin.posts.edit', ['id' => $post->id])
+                ->with('status', 'Artikel berhasil disimpan dan dipublikasikan.');
+        }
+
+        if ($intent === 'unpublish') {
+            Gate::authorize('publish', $post);
+            $publicationService->unpublish($post);
+
+            return redirect()
+                ->route('admin.posts.edit', ['id' => $post->id])
+                ->with('status', 'Artikel berhasil disimpan dan dikembalikan ke draft.');
         }
 
         return redirect()

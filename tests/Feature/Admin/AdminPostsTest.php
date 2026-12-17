@@ -257,4 +257,123 @@ class AdminPostsTest extends TestCase
 
         $this->assertNotSoftDeleted('posts', ['id' => $post->id]);
     }
+
+    public function test_editing_post_preserves_trashed_tag_pivot_until_tag_is_restored(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $activeTag = Tag::factory()->create(['name' => 'Aktif']);
+        $trashedTag = Tag::factory()->create(['name' => 'Terhapus']);
+
+        $post = Post::factory()->create([
+            'author_id' => $editor->id,
+            'category_id' => null,
+            'cover_media_id' => null,
+            'title' => 'Judul Awal',
+            'slug' => 'judul-awal-tag',
+        ]);
+        $post->tags()->sync([$activeTag->id, $trashedTag->id]);
+
+        $trashedTag->delete();
+
+        $this->actingAs($editor, 'web')
+            ->put(route('admin.posts.update', ['id' => $post->id]), [
+                'title' => 'Judul Diubah',
+                'slug' => 'judul-awal-tag',
+                'tag_ids' => [$activeTag->id],
+            ])
+            ->assertRedirect(route('admin.posts.edit', ['id' => $post->id]));
+
+        $trashedTag->restore();
+
+        $this->assertEqualsCanonicalizing(
+            [$activeTag->id, $trashedTag->id],
+            $post->fresh()->tags()->pluck('tags.id')->all()
+        );
+    }
+
+    public function test_editing_post_preserves_trashed_category_and_cover_media_until_restored(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $category = Category::factory()->create(['name' => 'Kategori Lama']);
+        $media = Media::factory()->create(['uploaded_by' => $editor->id, 'original_name' => 'cover-lama.jpg']);
+
+        $post = Post::factory()->create([
+            'author_id' => $editor->id,
+            'category_id' => $category->id,
+            'cover_media_id' => $media->id,
+            'title' => 'Artikel Relasi Trash',
+            'slug' => 'artikel-relasi-trash',
+        ]);
+
+        $category->delete();
+        $media->delete();
+
+        $editResponse = $this->actingAs($editor, 'web')
+            ->get(route('admin.posts.edit', ['id' => $post->id]));
+        $editResponse->assertOk();
+        $editResponse->assertSee('value="__keep_trashed__"', false);
+        $editResponse->assertSee('[Di Trash] Kategori Lama (pertahankan)');
+        $editResponse->assertSee('[Di Trash] cover-lama.jpg (pertahankan)');
+
+        $this->actingAs($editor, 'web')
+            ->put(route('admin.posts.update', ['id' => $post->id]), [
+                'title' => 'Artikel Relasi Trash Diubah',
+                'slug' => 'artikel-relasi-trash',
+                'category_id' => '__keep_trashed__',
+                'cover_media_id' => '__keep_trashed__',
+            ])
+            ->assertRedirect(route('admin.posts.edit', ['id' => $post->id]));
+
+        $category->restore();
+        $media->restore();
+
+        $updatedPost = $post->fresh();
+        $this->assertSame($category->id, $updatedPost->category_id);
+        $this->assertSame($media->id, $updatedPost->cover_media_id);
+
+        $this->actingAs($editor, 'web')
+            ->put(route('admin.posts.update', ['id' => $post->id]), [
+                'title' => 'Artikel Hapus Relasi Eksplisit',
+                'slug' => 'artikel-relasi-trash',
+                'category_id' => '',
+                'cover_media_id' => '',
+            ])
+            ->assertRedirect(route('admin.posts.edit', ['id' => $post->id]));
+
+        $clearedPost = $post->fresh();
+        $this->assertNull($clearedPost->category_id);
+        $this->assertNull($clearedPost->cover_media_id);
+    }
+
+    public function test_save_and_publish_on_edit_form_saves_newly_typed_body_and_publishes_together(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $post = Post::factory()->create([
+            'author_id' => $editor->id,
+            'category_id' => null,
+            'cover_media_id' => null,
+            'title' => 'Draft Kosong',
+            'slug' => 'draft-kosong-publish',
+            'body' => null,
+            'status' => ContentStatus::Draft,
+            'published_at' => null,
+        ]);
+
+        $response = $this->actingAs($editor, 'web')
+            ->put(route('admin.posts.update', ['id' => $post->id]), [
+                'title' => 'Draft Diisi dan Dipublish',
+                'slug' => 'draft-kosong-publish',
+                'body' => '<p>Konten baru yang langsung dipublish.</p>',
+                'intent' => 'publish',
+            ]);
+
+        $response->assertRedirect(route('admin.posts.edit', ['id' => $post->id]));
+        $response->assertSessionHasNoErrors();
+
+        $publishedPost = $post->fresh();
+        $this->assertSame('Draft Diisi dan Dipublish', $publishedPost->title);
+        $this->assertSame('<p>Konten baru yang langsung dipublish.</p>', $publishedPost->body);
+        $this->assertSame(ContentStatus::Published, $publishedPost->status);
+        $this->assertNotNull($publishedPost->published_at);
+    }
 }
