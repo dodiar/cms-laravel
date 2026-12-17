@@ -97,6 +97,7 @@
         <section id="media" class="stat-card" aria-labelledby="stat-heading-media">
             <div class="stat-card-header">
                 <h2 id="stat-heading-media" class="stat-label">Media</h2>
+                <a href="{{ route('admin.media.index') }}" class="stat-action-link">Kelola Media</a>
             </div>
             <div class="stat-value">{{ $stats['media']['active'] }}</div>
             <dl class="stat-breakdown">

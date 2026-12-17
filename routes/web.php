@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\MediaController as AdminMediaController;
 use App\Http\Controllers\Admin\PageController as AdminPageController;
 use App\Http\Controllers\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Admin\TagController as AdminTagController;
@@ -135,6 +136,22 @@ Route::prefix('admin')->group(function () {
                     ->whereNumber('id')
                     ->name('destroy');
                 Route::post('/{id}/restore', [AdminTagController::class, 'restore'])
+                    ->whereNumber('id')
+                    ->name('restore');
+            });
+
+            Route::prefix('media')->name('admin.media.')->group(function () {
+                Route::get('/', [AdminMediaController::class, 'index'])
+                    ->name('index');
+                Route::post('/', [AdminMediaController::class, 'store'])
+                    ->name('store');
+                Route::get('/{id}/file', [AdminMediaController::class, 'file'])
+                    ->whereNumber('id')
+                    ->name('file');
+                Route::delete('/{id}', [AdminMediaController::class, 'destroy'])
+                    ->whereNumber('id')
+                    ->name('destroy');
+                Route::post('/{id}/restore', [AdminMediaController::class, 'restore'])
                     ->whereNumber('id')
                     ->name('restore');
             });
