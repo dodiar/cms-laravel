@@ -12,9 +12,9 @@ trait HasUserPasswordRules
      *
      * @return array<int, mixed>
      */
-    protected function passwordRules(bool $required): array
+    protected function passwordRules(bool $required, bool $confirmed = false): array
     {
-        return [
+        $rules = [
             $required ? 'required' : 'nullable',
             'string',
             Password::min(8),
@@ -24,5 +24,11 @@ trait HasUserPasswordRules
                 }
             },
         ];
+
+        if ($confirmed) {
+            $rules[] = 'confirmed';
+        }
+
+        return $rules;
     }
 }

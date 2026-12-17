@@ -176,4 +176,44 @@ class AdminUsersTest extends TestCase
             'password' => 'new-password-456',
         ])->assertSessionHasErrors('email');
     }
+
+    public function test_mismatched_password_confirmation_is_rejected_on_create_and_edit(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
+        $target = User::factory()->create([
+            'password' => 'original-secret-123',
+            'role' => UserRole::Editor,
+            'is_active' => true,
+        ]);
+
+        $createResponse = $this->actingAs($admin, 'web')
+            ->from(route('admin.users.create'))
+            ->post(route('admin.users.store'), [
+                'name' => 'Gagal Konfirmasi',
+                'email' => 'gagal-konfirmasi@example.com',
+                'password' => 'secret-password-1',
+                'password_confirmation' => 'secret-password-2',
+                'role' => UserRole::Author->value,
+                'is_active' => '1',
+            ]);
+
+        $createResponse->assertRedirect(route('admin.users.create'));
+        $createResponse->assertSessionHasErrors('password');
+        $this->assertDatabaseMissing('users', ['email' => 'gagal-konfirmasi@example.com']);
+
+        $updateResponse = $this->actingAs($admin, 'web')
+            ->from(route('admin.users.edit', ['id' => $target->id]))
+            ->put(route('admin.users.update', ['id' => $target->id]), [
+                'name' => $target->name,
+                'email' => $target->email,
+                'role' => UserRole::Editor->value,
+                'is_active' => '1',
+                'password' => 'new-secret-1',
+                'password_confirmation' => 'new-secret-2',
+            ]);
+
+        $updateResponse->assertRedirect(route('admin.users.edit', ['id' => $target->id]));
+        $updateResponse->assertSessionHasErrors('password');
+        $this->assertTrue(Hash::check('original-secret-123', $target->fresh()->password));
+    }
 }

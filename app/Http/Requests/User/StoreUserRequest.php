@@ -51,7 +51,10 @@ class StoreUserRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email'),
             ],
-            'password' => $this->passwordRules(required: true),
+            'password' => $this->passwordRules(
+                required: true,
+                confirmed: ! $this->is('api/*')
+            ),
             'role' => ['required', Rule::enum(UserRole::class)],
             'is_active' => ['sometimes', 'boolean'],
         ];
