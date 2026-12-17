@@ -102,12 +102,18 @@ class DashboardTest extends TestCase
         ]);
         $response->assertViewHas('hasAnyContent', true);
 
-        $response->assertSeeText('Kelola Artikel');
-        $response->assertSeeText('Kelola Halaman');
-        $response->assertSeeText('Kelola Media');
-        $response->assertSeeText('Kelola Kategori');
-        $response->assertSeeText('Kelola Tag');
-        $response->assertSeeText('Kelola Pengguna');
+        $response->assertSeeText('Ringkasan Artikel');
+        $response->assertSeeText('Ringkasan Halaman');
+        $response->assertSeeText('Ringkasan Media');
+        $response->assertSeeText('Ringkasan Kategori');
+        $response->assertSeeText('Ringkasan Tag');
+        $response->assertSeeText('Ringkasan Pengguna');
+        $response->assertDontSeeText('Kelola Artikel');
+        $response->assertDontSeeText('Kelola Halaman');
+        $response->assertDontSeeText('Kelola Media');
+        $response->assertDontSeeText('Kelola Kategori');
+        $response->assertDontSeeText('Kelola Tag');
+        $response->assertDontSeeText('Kelola Pengguna');
         $response->assertDontSeeText('Belum ada konten.');
     }
 
@@ -137,10 +143,10 @@ class DashboardTest extends TestCase
             'tags' => ['active' => 2, 'trash' => 0],
         ]);
 
-        $response->assertSeeText('Kelola Kategori');
-        $response->assertSeeText('Kelola Tag');
+        $response->assertSeeText('Ringkasan Kategori');
+        $response->assertSeeText('Ringkasan Tag');
         $response->assertDontSeeText('Pengguna');
-        $response->assertDontSeeText('Kelola Pengguna');
+        $response->assertDontSeeText('Ringkasan Pengguna');
     }
 
     public function test_author_only_sees_own_content_counts_and_not_other_users_content(): void
@@ -182,9 +188,9 @@ class DashboardTest extends TestCase
             'media' => ['active' => 1, 'trash' => 0],
         ]);
 
-        $response->assertSeeText('Kelola Artikel');
-        $response->assertSeeText('Kelola Halaman');
-        $response->assertSeeText('Kelola Media');
+        $response->assertSeeText('Ringkasan Artikel');
+        $response->assertSeeText('Ringkasan Halaman');
+        $response->assertSeeText('Ringkasan Media');
         $response->assertDontSeeText('Kategori');
         $response->assertDontSeeText('Tag');
         $response->assertDontSeeText('Pengguna');

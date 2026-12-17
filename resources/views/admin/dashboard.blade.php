@@ -11,18 +11,18 @@
             </p>
         </div>
 
-        <nav class="dashboard-quick-nav" aria-label="Navigasi pengelolaan">
-            <a href="#artikel" class="btn btn-outline">Kelola Artikel</a>
-            <a href="#halaman" class="btn btn-outline">Kelola Halaman</a>
-            <a href="#media" class="btn btn-outline">Kelola Media</a>
+        <nav class="dashboard-quick-nav" aria-label="Navigasi ringkasan">
+            <a href="#artikel" class="btn btn-outline">Ringkasan Artikel</a>
+            <a href="#halaman" class="btn btn-outline">Ringkasan Halaman</a>
+            <a href="#media" class="btn btn-outline">Ringkasan Media</a>
             @isset($stats['categories'])
-                <a href="#kategori" class="btn btn-outline">Kelola Kategori</a>
+                <a href="#kategori" class="btn btn-outline">Ringkasan Kategori</a>
             @endisset
             @isset($stats['tags'])
-                <a href="#tag" class="btn btn-outline">Kelola Tag</a>
+                <a href="#tag" class="btn btn-outline">Ringkasan Tag</a>
             @endisset
             @isset($stats['users'])
-                <a href="#pengguna" class="btn btn-outline">Kelola Pengguna</a>
+                <a href="#pengguna" class="btn btn-outline">Ringkasan Pengguna</a>
             @endisset
             <a href="{{ route('public.home') }}" class="btn btn-primary">Lihat Situs Publik</a>
         </nav>
@@ -39,7 +39,6 @@
         <section id="artikel" class="stat-card" aria-labelledby="stat-heading-posts">
             <div class="stat-card-header">
                 <h2 id="stat-heading-posts" class="stat-label">Artikel</h2>
-                <a href="#artikel" class="stat-action-link">Kelola Artikel</a>
             </div>
             <div class="stat-value">{{ $stats['posts']['active'] }}</div>
             <dl class="stat-breakdown">
@@ -68,7 +67,6 @@
         <section id="halaman" class="stat-card" aria-labelledby="stat-heading-pages">
             <div class="stat-card-header">
                 <h2 id="stat-heading-pages" class="stat-label">Halaman</h2>
-                <a href="#halaman" class="stat-action-link">Kelola Halaman</a>
             </div>
             <div class="stat-value">{{ $stats['pages']['active'] }}</div>
             <dl class="stat-breakdown">
@@ -97,7 +95,6 @@
         <section id="media" class="stat-card" aria-labelledby="stat-heading-media">
             <div class="stat-card-header">
                 <h2 id="stat-heading-media" class="stat-label">Media</h2>
-                <a href="#media" class="stat-action-link">Kelola Media</a>
             </div>
             <div class="stat-value">{{ $stats['media']['active'] }}</div>
             <dl class="stat-breakdown">
@@ -119,7 +116,6 @@
             <section id="kategori" class="stat-card" aria-labelledby="stat-heading-categories">
                 <div class="stat-card-header">
                     <h2 id="stat-heading-categories" class="stat-label">Kategori</h2>
-                    <a href="#kategori" class="stat-action-link">Kelola Kategori</a>
                 </div>
                 <div class="stat-value">{{ $stats['categories']['active'] }}</div>
                 <dl class="stat-breakdown">
@@ -142,7 +138,6 @@
             <section id="tag" class="stat-card" aria-labelledby="stat-heading-tags">
                 <div class="stat-card-header">
                     <h2 id="stat-heading-tags" class="stat-label">Tag</h2>
-                    <a href="#tag" class="stat-action-link">Kelola Tag</a>
                 </div>
                 <div class="stat-value">{{ $stats['tags']['active'] }}</div>
                 <dl class="stat-breakdown">
@@ -165,7 +160,6 @@
             <section id="pengguna" class="stat-card" aria-labelledby="stat-heading-users">
                 <div class="stat-card-header">
                     <h2 id="stat-heading-users" class="stat-label">Pengguna</h2>
-                    <a href="#pengguna" class="stat-action-link">Kelola Pengguna</a>
                 </div>
                 <div class="stat-value">{{ $stats['users']['total'] }}</div>
                 <dl class="stat-breakdown">
