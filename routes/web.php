@@ -14,5 +14,8 @@ Route::get('/artikel', [PostController::class, 'index'])
 Route::get('/artikel/{slug}', [PostController::class, 'show'])
     ->name('public.posts.show');
 
+Route::get('/halaman', [PageController::class, 'index'])
+    ->name('public.pages.index');
+
 Route::get('/halaman/{slug}', [PageController::class, 'show'])
     ->name('public.pages.show');

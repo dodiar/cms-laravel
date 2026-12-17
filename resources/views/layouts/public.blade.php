@@ -3,8 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', config('app.name', 'CMS Laravel'))</title>
-    <meta name="description" content="@yield('meta_description', 'Portal artikel dan informasi berbasis CMS Laravel.')">
+    <title>{{ $__env->yieldContent('title', config('app.name', 'CMS Laravel')) }}</title>
+    <meta name="description" content="{{ $__env->yieldContent('meta_description', 'Portal artikel dan informasi berbasis CMS Laravel.') }}">
     @vite(['resources/css/public.css', 'resources/js/public.js'])
     @stack('head')
 </head>
@@ -41,6 +41,11 @@
                             Artikel
                         </a>
                     </li>
+                    <li>
+                        <a href="{{ route('public.pages.index') }}" class="nav-link {{ request()->routeIs('public.pages.*') ? 'is-active' : '' }}">
+                            Halaman
+                        </a>
+                    </li>
                 </ul>
             </nav>
         </div>
@@ -75,6 +80,7 @@
                     <ul class="footer-links">
                         <li><a href="{{ route('public.home') }}">Beranda</a></li>
                         <li><a href="{{ route('public.posts.index') }}">Artikel</a></li>
+                        <li><a href="{{ route('public.pages.index') }}">Halaman</a></li>
                     </ul>
                 </div>
 

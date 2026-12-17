@@ -65,6 +65,7 @@
         <section class="section-block" aria-labelledby="section-halaman-heading">
             <div class="section-header">
                 <h2 id="section-halaman-heading">Halaman Informasi</h2>
+                <a href="{{ route('public.pages.index') }}" class="btn btn-outline">Lihat Semua Halaman</a>
             </div>
             <div class="filter-pills">
                 @foreach ($pages as $page)

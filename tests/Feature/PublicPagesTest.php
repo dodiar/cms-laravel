@@ -194,4 +194,77 @@ class PublicPagesTest extends TestCase
             ->assertDontSee('Kategori Aktif')
             ->assertDontSee('#Tag Aktif');
     }
+
+    public function test_title_and_meta_description_escape_xss_payloads(): void
+    {
+        $post = Post::factory()->create([
+            'title' => "</title><script>alert('title')</script>",
+            'slug' => 'uji-xss-metadata',
+            'excerpt' => "\"><script>alert('excerpt')</script>",
+            'body' => 'Isi artikel aman.',
+            'category_id' => null,
+            'cover_media_id' => null,
+            'status' => ContentStatus::Published,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        $page = Page::factory()->create([
+            'title' => "</title><script>alert('page-title')</script>",
+            'slug' => 'uji-xss-halaman',
+            'body' => 'Isi halaman aman.',
+            'status' => ContentStatus::Published,
+            'published_at' => now()->subMinute(),
+        ]);
+
+        $this->get("/artikel/{$post->slug}")
+            ->assertOk()
+            ->assertDontSee("</title><script>alert('title')</script>", false)
+            ->assertDontSee("\"><script>alert('excerpt')</script>", false)
+            ->assertSee('&lt;/title&gt;&lt;script&gt;alert(&#039;title&#039;)&lt;/script&gt;', false)
+            ->assertSee('&quot;&gt;&lt;script&gt;alert(&#039;excerpt&#039;)&lt;/script&gt;', false);
+
+        $this->get("/halaman/{$page->slug}")
+            ->assertOk()
+            ->assertDontSee("</title><script>alert('page-title')</script>", false)
+            ->assertSee('&lt;/title&gt;&lt;script&gt;alert(&#039;page-title&#039;)&lt;/script&gt;', false);
+    }
+
+    public function test_public_pages_index_exposes_all_published_pages_beyond_six_and_hides_draft_or_trashed(): void
+    {
+        $pages = Page::factory()->count(13)->sequence(
+            fn ($sequence) => [
+                'title' => sprintf('Halaman Publik %02d', $sequence->index + 1),
+                'slug' => sprintf('halaman-publik-%02d', $sequence->index + 1),
+                'status' => ContentStatus::Published,
+                'published_at' => now()->subMinute(),
+            ]
+        )->create();
+
+        $draftPage = Page::factory()->draft()->create(['title' => 'Halaman Draft Tersembunyi']);
+        $trashedPage = Page::factory()->create([
+            'title' => 'Halaman Trash Tersembunyi',
+            'status' => ContentStatus::Published,
+            'published_at' => now()->subMinute(),
+        ]);
+        $trashedPage->delete();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Lihat Semua Halaman')
+            ->assertSee('href="'.route('public.pages.index').'"', false);
+
+        $this->get('/halaman')
+            ->assertOk()
+            ->assertSee($pages->first()->title)
+            ->assertDontSee($pages->last()->title)
+            ->assertDontSee($draftPage->title)
+            ->assertDontSee($trashedPage->title)
+            ->assertSee('rel="next"', false);
+
+        $this->get('/halaman?page=2')
+            ->assertOk()
+            ->assertSee($pages->last()->title)
+            ->assertDontSee($draftPage->title)
+            ->assertDontSee($trashedPage->title);
+    }
 }
