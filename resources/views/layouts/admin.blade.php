@@ -53,7 +53,7 @@
 
                     @can('viewAny', App\Models\Media::class)
                         <li>
-                            <a href="{{ route('admin.dashboard') }}#media" class="admin-nav-link">
+                            <a href="{{ route('admin.media.index') }}" class="admin-nav-link {{ request()->routeIs('admin.media.*') ? 'is-active' : '' }}">
                                 Media
                             </a>
                         </li>
