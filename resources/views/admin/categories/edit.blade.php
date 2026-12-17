@@ -14,8 +14,14 @@
                 <details class="inline-confirm">
                     <summary class="btn btn-danger-outline">Hapus ke Trash</summary>
                     <div class="inline-confirm-box">
-                        <span>Pindahkan kategori ini ke trash?</span>
-                        <form method="POST" action="{{ route('admin.categories.destroy', ['id' => $category->id]) }}">
+                        <span>Pindahkan ke trash? ("{{ $category->name }}")</span>
+                        <form
+                            method="POST"
+                            action="{{ route('admin.categories.destroy', ['id' => $category->id]) }}"
+                            data-confirm-delete
+                            data-item-name="{{ $category->name }}"
+                            data-item-type="kategori"
+                        >
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-danger-outline btn-sm">Ya, Hapus ke Trash</button>

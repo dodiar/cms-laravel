@@ -21,8 +21,14 @@
                 <details class="inline-confirm">
                     <summary class="btn btn-danger-outline">Hapus ke Trash</summary>
                     <div class="inline-confirm-box">
-                        <span>Pindahkan halaman ini ke trash?</span>
-                        <form method="POST" action="{{ route('admin.pages.destroy', ['id' => $page->id]) }}">
+                        <span>Pindahkan "{{ $page->title }}" ke trash?</span>
+                        <form
+                            method="POST"
+                            action="{{ route('admin.pages.destroy', ['id' => $page->id]) }}"
+                            data-confirm-delete
+                            data-item-name="{{ $page->title }}"
+                            data-item-type="halaman"
+                        >
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-danger-outline btn-sm">Ya, Hapus ke Trash</button>

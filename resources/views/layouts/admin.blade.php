@@ -106,6 +106,12 @@
             </header>
 
             <main id="admin-main-content" class="admin-content" tabindex="-1">
+                <div
+                    id="admin-flash-data"
+                    data-status="{{ session('status', '') }}"
+                    data-error="{{ $errors->first() }}"
+                    hidden
+                ></div>
                 @yield('content')
             </main>
         </div>

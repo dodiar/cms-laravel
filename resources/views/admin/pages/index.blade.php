@@ -139,8 +139,14 @@
                                                 <details class="inline-confirm">
                                                     <summary class="btn btn-danger-outline btn-sm">Hapus</summary>
                                                     <div class="inline-confirm-box">
-                                                        <span>Pindahkan ke trash?</span>
-                                                        <form method="POST" action="{{ route('admin.pages.destroy', ['id' => $page->id]) }}">
+                                                        <span>Pindahkan ke trash? ("{{ $page->title }}")</span>
+                                                        <form
+                                                            method="POST"
+                                                            action="{{ route('admin.pages.destroy', ['id' => $page->id]) }}"
+                                                            data-confirm-delete
+                                                            data-item-name="{{ $page->title }}"
+                                                            data-item-type="halaman"
+                                                        >
                                                             @csrf
                                                             @method('DELETE')
                                                             <button type="submit" class="btn btn-danger-outline btn-sm">Ya, Hapus ke Trash</button>
