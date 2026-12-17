@@ -32,23 +32,13 @@
             <nav id="primary-navigation" class="site-nav" data-nav-menu aria-label="Navigasi utama">
                 <ul class="nav-list">
                     <li>
-                        <a href="{{ url('/') }}" class="nav-link {{ request()->is('/') ? 'is-active' : '' }}">
+                        <a href="{{ route('public.home') }}" class="nav-link {{ request()->routeIs('public.home') ? 'is-active' : '' }}">
                             Beranda
                         </a>
                     </li>
                     <li>
-                        <a href="{{ url('/#artikel') }}" class="nav-link">
+                        <a href="{{ route('public.posts.index') }}" class="nav-link {{ request()->routeIs('public.posts.*') ? 'is-active' : '' }}">
                             Artikel
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ url('/#kategori') }}" class="nav-link">
-                            Kategori
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ url('/#tentang') }}" class="nav-link">
-                            Tentang
                         </a>
                     </li>
                 </ul>
@@ -83,16 +73,14 @@
                 <div>
                     <h2 class="footer-heading">Navigasi</h2>
                     <ul class="footer-links">
-                        <li><a href="{{ url('/') }}">Beranda</a></li>
-                        <li><a href="{{ url('/#artikel') }}">Artikel</a></li>
-                        <li><a href="{{ url('/#kategori') }}">Kategori</a></li>
+                        <li><a href="{{ route('public.home') }}">Beranda</a></li>
+                        <li><a href="{{ route('public.posts.index') }}">Artikel</a></li>
                     </ul>
                 </div>
 
                 <div>
                     <h2 class="footer-heading">Informasi</h2>
                     <ul class="footer-links">
-                        <li><a href="{{ url('/#tentang') }}">Tentang Kami</a></li>
                         <li><a href="{{ url('/api/v1/posts') }}">API Publik</a></li>
                     </ul>
                 </div>
