@@ -6,7 +6,9 @@ use App\Enums\ContentStatus;
 use App\Enums\UserRole;
 use App\Models\Page;
 use App\Models\User;
+use App\Services\ContentPublicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\TestCase;
 
 class AdminPagesTest extends TestCase
@@ -215,5 +217,98 @@ class AdminPagesTest extends TestCase
             ->assertRedirect(route('admin.pages.index', ['trash' => 1]));
 
         $this->assertNotSoftDeleted('pages', ['id' => $page->id]);
+    }
+
+    public function test_save_and_publish_with_empty_body_is_rejected_without_persisting_draft_changes(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $page = Page::factory()->create([
+            'author_id' => $editor->id,
+            'title' => 'Judul Draft Lama',
+            'slug' => 'judul-draft-lama',
+            'body' => null,
+            'status' => ContentStatus::Draft,
+            'published_at' => null,
+        ]);
+
+        $response = $this->actingAs($editor, 'web')
+            ->from(route('admin.pages.edit', ['id' => $page->id]))
+            ->put(route('admin.pages.update', ['id' => $page->id]), [
+                'title' => 'Judul Draft Baru',
+                'slug' => 'judul-draft-lama',
+                'body' => null,
+                'intent' => 'publish',
+            ]);
+
+        $response->assertRedirect(route('admin.pages.edit', ['id' => $page->id]));
+        $response->assertSessionHasErrors('body');
+
+        $freshPage = $page->fresh();
+        $this->assertSame('Judul Draft Lama', $freshPage->title);
+        $this->assertSame(ContentStatus::Draft, $freshPage->status);
+    }
+
+    public function test_save_and_unpublish_allows_empty_body_and_transitions_to_draft_atomically(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $page = Page::factory()->create([
+            'author_id' => $editor->id,
+            'title' => 'Halaman Terbit',
+            'slug' => 'halaman-terbit',
+            'body' => '<p>Isi awal.</p>',
+            'status' => ContentStatus::Published,
+            'published_at' => now(),
+        ]);
+
+        $response = $this->actingAs($editor, 'web')
+            ->put(route('admin.pages.update', ['id' => $page->id]), [
+                'title' => 'Halaman Kembali Draft',
+                'slug' => 'halaman-terbit',
+                'body' => null,
+                'intent' => 'unpublish',
+            ]);
+
+        $response->assertRedirect(route('admin.pages.edit', ['id' => $page->id]));
+        $response->assertSessionHasNoErrors();
+
+        $freshPage = $page->fresh();
+        $this->assertSame('Halaman Kembali Draft', $freshPage->title);
+        $this->assertNull($freshPage->body);
+        $this->assertSame(ContentStatus::Draft, $freshPage->status);
+        $this->assertNull($freshPage->published_at);
+    }
+
+    public function test_save_and_unpublish_rolls_back_all_changes_when_publication_step_fails(): void
+    {
+        $editor = User::factory()->create(['role' => UserRole::Editor, 'is_active' => true]);
+        $page = Page::factory()->create([
+            'author_id' => $editor->id,
+            'title' => 'Judul Terbit Asli',
+            'slug' => 'judul-terbit-asli',
+            'body' => '<p>Isi asli.</p>',
+            'status' => ContentStatus::Published,
+            'published_at' => now(),
+        ]);
+
+        $this->mock(ContentPublicationService::class, function ($mock): void {
+            $mock->shouldReceive('unpublish')
+                ->once()
+                ->andThrow(new RuntimeException('Simulated unpublish failure'));
+        });
+
+        $response = $this->actingAs($editor, 'web')
+            ->put(route('admin.pages.update', ['id' => $page->id]), [
+                'title' => 'Judul Tidak Boleh Terbit',
+                'slug' => 'judul-terbit-asli',
+                'body' => '<p>Isi baru tidak boleh tersimpan.</p>',
+                'intent' => 'unpublish',
+            ]);
+
+        $response->assertStatus(500);
+
+        $freshPage = $page->fresh();
+        $this->assertSame('Judul Terbit Asli', $freshPage->title);
+        $this->assertSame('<p>Isi asli.</p>', $freshPage->body);
+        $this->assertSame(ContentStatus::Published, $freshPage->status);
     }
 }

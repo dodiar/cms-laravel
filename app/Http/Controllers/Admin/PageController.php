@@ -141,6 +141,11 @@ class PageController extends Controller
         Gate::authorize('update', $page);
 
         $validated = $request->validated();
+        $intent = $validated['intent'] ?? 'save';
+        if (in_array($intent, ['publish', 'unpublish'], true)) {
+            Gate::authorize('publish', $page);
+        }
+
         $attributes = Arr::only($validated, [
             'title',
             'slug',
@@ -148,36 +153,41 @@ class PageController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($id, $attributes): void {
+            DB::transaction(function () use ($id, $attributes, $intent, $publicationService): void {
                 $lockedPage = Page::lockForUpdate()->findOrFail($id);
 
+                $targetStatus = match ($intent) {
+                    'publish' => ContentStatus::Published,
+                    'unpublish' => ContentStatus::Draft,
+                    default => $lockedPage->status,
+                };
+
                 $body = $attributes['body'] ?? null;
-                if ($lockedPage->status === ContentStatus::Published && (! is_string($body) || trim($body) === '')) {
+                if ($targetStatus === ContentStatus::Published && (! is_string($body) || trim($body) === '')) {
                     throw ValidationException::withMessages([
                         'body' => ['Isi halaman wajib diisi untuk halaman yang sudah dipublikasikan.'],
                     ]);
                 }
 
                 $lockedPage->update($attributes);
+
+                if ($intent === 'publish') {
+                    $publicationService->publish($lockedPage);
+                } elseif ($intent === 'unpublish') {
+                    $publicationService->unpublish($lockedPage);
+                }
             });
         } catch (QueryException $exception) {
             $this->rethrowUnlessSlugUniqueViolation($exception);
         }
 
-        $intent = $request->input('intent');
         if ($intent === 'publish') {
-            Gate::authorize('publish', $page);
-            $publicationService->publish($page);
-
             return redirect()
                 ->route('admin.pages.edit', ['id' => $page->id])
                 ->with('status', 'Halaman berhasil disimpan dan dipublikasikan.');
         }
 
         if ($intent === 'unpublish') {
-            Gate::authorize('publish', $page);
-            $publicationService->unpublish($page);
-
             return redirect()
                 ->route('admin.pages.edit', ['id' => $page->id])
                 ->with('status', 'Halaman berhasil disimpan dan dikembalikan ke draft.');

@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Page;
 
+use App\Enums\ContentStatus;
 use App\Http\Requests\Page\Concerns\HasPageRules;
 use App\Models\Page;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePageRequest extends FormRequest
 {
@@ -23,7 +25,15 @@ class UpdatePageRequest extends FormRequest
 
         $this->resolvedPage = Page::findOrFail($this->route('id'));
 
-        return $this->user()?->can('update', $this->resolvedPage) ?? false;
+        if (! ($this->user()?->can('update', $this->resolvedPage) ?? false)) {
+            return false;
+        }
+
+        if (in_array($this->input('intent'), ['publish', 'unpublish'], true)) {
+            return $this->user()?->can('publish', $this->resolvedPage) ?? false;
+        }
+
+        return true;
     }
 
     /**
@@ -34,7 +44,15 @@ class UpdatePageRequest extends FormRequest
     public function rules(): array
     {
         $page = $this->resolvedPage ?? Page::find($this->route('id'));
+        $targetStatus = match ($this->input('intent')) {
+            'publish' => ContentStatus::Published,
+            'unpublish' => ContentStatus::Draft,
+            default => null,
+        };
 
-        return $this->pageRules($page);
+        return [
+            ...$this->pageRules($page, $targetStatus),
+            'intent' => ['nullable', 'string', Rule::in(['save', 'publish', 'unpublish'])],
+        ];
     }
 }

@@ -14,7 +14,7 @@ trait HasPageRules
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function pageRules(?Page $existingPage = null): array
+    protected function pageRules(?Page $existingPage = null, ?ContentStatus $targetStatus = null): array
     {
         $slugUnique = Rule::unique('pages', 'slug');
 
@@ -22,7 +22,9 @@ trait HasPageRules
             $slugUnique = $slugUnique->ignore($existingPage->id);
         }
 
-        $bodyRules = $existingPage?->status === ContentStatus::Published
+        $effectiveStatus = $targetStatus ?? $existingPage?->status;
+
+        $bodyRules = $effectiveStatus === ContentStatus::Published
             ? [
                 'required',
                 'string',
