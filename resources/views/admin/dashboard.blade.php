@@ -39,6 +39,7 @@
         <section id="artikel" class="stat-card" aria-labelledby="stat-heading-posts">
             <div class="stat-card-header">
                 <h2 id="stat-heading-posts" class="stat-label">Artikel</h2>
+                <a href="{{ route('admin.posts.index') }}" class="stat-action-link">Kelola Artikel</a>
             </div>
             <div class="stat-value">{{ $stats['posts']['active'] }}</div>
             <dl class="stat-breakdown">
