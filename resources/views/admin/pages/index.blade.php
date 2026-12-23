@@ -74,7 +74,19 @@
     </form>
 
     <div class="admin-panel">
-        @if ($pages->isEmpty())
+        @if ($pages->isEmpty() && $pages->total() > 0)
+            <div class="empty-state-banner" role="status">
+                <strong>Halaman {{ $pages->currentPage() }} berada di luar jangkauan hasil.</strong>
+                <span>Data tersedia hingga halaman {{ $pages->lastPage() }}.</span>
+                <a href="{{ $pages->url($pages->lastPage()) }}" class="btn btn-outline btn-sm">
+                    Kembali ke Halaman {{ $pages->lastPage() }}
+                </a>
+            </div>
+
+            <div class="admin-pagination">
+                {{ $pages->links('admin.components.pagination') }}
+            </div>
+        @elseif ($pages->isEmpty())
             <div class="empty-state-banner" role="status">
                 <strong>{{ $isTrash ? 'Trash halaman kosong.' : 'Belum ada halaman.' }}</strong>
                 <span>
@@ -164,7 +176,7 @@
             </div>
 
             <div class="admin-pagination">
-                {{ $pages->links() }}
+                {{ $pages->links('admin.components.pagination') }}
             </div>
         @endif
     </div>
